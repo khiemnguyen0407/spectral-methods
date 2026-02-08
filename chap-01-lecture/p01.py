@@ -36,15 +36,10 @@ for N in Nvec:
     ax.loglog(N, error2, 'bs', markersize=4)
 
 # %%
-# ax.set_xlabel(r'$N$', fontsize=18)
-# ax.set_ylabel('error', fontsize=18)
-# ax.set_title('Convergence of 4th-order finite differences')
+ax.set_xlabel(r'$N$', fontsize=18)
+ax.set_ylabel('error', fontsize=18)
+ax.set_title('Convergence of 4th-order finite differences')
 plt.loglog(Nvec, Nvec ** (-4.0), 'r--')
-# plt.plot(Nvec, Nvec ** (-2.0), 'b--')
-# ax.text(105, 5e-8, r'$N^{-4}$', fontsize=18)
+plt.plot(Nvec, Nvec ** (-2.0), 'b--')
+ax.text(105, 5e-8, r'$N^{-4}$', fontsize=18)
 plt.show()
-
-# %%
-# plt.show()
-
-# %%
