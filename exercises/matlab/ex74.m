@@ -1,5 +1,7 @@
 % Exercise 7.4 - solve nonlinear BVP u_xx = exp(u), u(-1) = u(1) = 0
 % using the Newton method instead of the fixed-point scheme.
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 close all;
 scrsz = get(groot,'ScreenSize');
 figure('position', [0.2*scrsz(3), 0.2*scrsz(4), 0.6*scrsz(3), 0.60*scrsz(4)]);

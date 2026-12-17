@@ -1,0 +1,743 @@
+---
+title: "Polynomial Interpolation and Clustered Grids"
+subtitle: "Chapter 5"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From periodic to non-periodic problems
+
+- **So far (Chapters 1--3):** periodic functions, trigonometric interpolation on
+  equispaced grids, the DFT and the FFT. For smooth periodic functions this gives
+  [spectral accuracy]{.red}.
+- **Now:** functions on $[-1, 1]$ that are [not periodic]{.red}, e.g. solutions
+  of boundary value problems.
+
+<br>
+
+::: {.keybox .large}
+Which interpolant, and which grid points, should we use for a non-periodic
+function on $[-1, 1]$ so that we keep spectral accuracy?
+:::
+
+<br>
+
+Plan: two natural ideas that fail $\;\to\;$ the right idea (polynomials in
+[clustered]{.red} points) $\;\to\;$ potential theory explains why $\;\to\;$
+accuracy theorems.
+
+::: {.notes}
+Source: p. 1 (first sentence). The opening slide and the plan are added. The
+course has no notes for Chapter 4 (smoothness and spectral accuracy), so this
+chapter follows Chapter 3.
+:::
+
+## First idea: pretend the function is periodic
+
+Suppose that we wish to work with non-periodic functions on $[-1, 1]$. One approach
+would be to [pretend that the functions are periodic]{.red} and use trigonometric
+interpolation in equispaced points.
+
+- This works well for problems whose solutions are [exponentially close to zero
+  (or to a constant)]{.blue} near the boundaries: their periodic extension is
+  smooth to machine precision.
+- In general, however, the periodic extension has a jump at $x = \pm 1$, in $u$ or
+  in one of its derivatives, and this approach [sacrifices the accuracy
+  advantages]{.red} of spectral methods.
+
+::: {.fig-fill style="width: 72%"}
+```{python}
+{{< include figures/chap_05/periodic_extension.py >}}
+```
+:::
+
+::: {.notes}
+Source: p. 1. The explanation through the periodic extension and the figure
+(figures/chap_05/periodic_extension.py) are added: a jump in the extension
+causes Gibbs oscillations and reduces the convergence to an algebraic rate.
+:::
+
+## Second idea: polynomials in equispaced points
+
+The first idea we might have is [polynomial interpolation in equispaced
+points]{.red}. This, it turns out, is catastrophically bad in general.
+
+::: {.keybox}
+[The Runge phenomenon]{.boxtitle}
+When smooth functions are interpolated by polynomials in $N + 1$ equally spaced
+points, the approximations not only fail to converge in general as
+$N \to \infty$, but get [worse]{.red} at a rate that may be as great as $2^N$.
+:::
+
+- The Runge phenomenon is even more extreme than the Gibbs phenomenon: the Gibbs
+  overshoot near a jump keeps a fixed size, whereas here the error grows without
+  bound.
+- We shall see it in Output 9, and potential theory will explain the factor $2^N$.
+
+::: {.notes}
+Source: p. 1. The comparison with the Gibbs phenomenon is made explicit.
+:::
+
+## The right idea: clustered points
+
+The right idea is polynomial interpolation in [unevenly spaced]{.red} points.
+Various different sets of points are effective, but they all share a common
+property: asymptotically as $N \to \infty$, the points are distributed with density
+(per unit length)
+
+:::: {.columns}
+::: {.column width="50%"}
+::: {.keybox}
+$$
+\text{density} \sim \frac{N}{\pi\sqrt{1 - x^2}}.
+$$
+:::
+
+This implies that the average spacing between points is
+
+- $O(N^{-2})$ near $x = \pm 1$, and $O(N^{-1})$ in the interior;
+- asymptotic to $\pi/N$ near $x = 0$.
+:::
+
+::: {.column width="50%"}
+::: {.sidebox}
+[Spacing from the density]{.boxtitle}
+The local spacing is about $1/\text{density}$; at $x = 0$ this is $\pi/N$.
+
+Near $x = 1$, the number of points in $[1 - \delta, 1]$ is about
+$$
+\frac{N}{\pi}\int_{1-\delta}^{1} \frac{dx}{\sqrt{1 - x^2}}
+= \frac{N}{\pi}\arccos(1 - \delta) \approx \frac{N}{\pi}\sqrt{2\delta},
+$$
+which equals $1$ for $\delta = \pi^2/(2N^2) = O(N^{-2})$.
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 2. The side calculation, which justifies the two spacings, is added.
+:::
+
+## Chebyshev points {.dense}
+
+:::: {.columns}
+::: {.column width="50%"}
+The simplest set of points with this density:
+
+::: {.keybox}
+$$
+x_j = \cos\Big(\frac{j\pi}{N}\Big), \qquad j = 0, 1, \dots, N.
+$$
+:::
+
+- Also called [Chebyshev extreme points]{.blue} (the extreme points of
+  $T_N(x) = \cos(N\arccos x)$ in $[-1, 1]$), Chebyshev--Lobatto points or
+  Gauss--Chebyshev--Lobatto points.
+- Numbered from right to left: $x_0 = 1 > x_1 > \dots > x_N = -1$.
+:::
+
+::: {.column width="50%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_05/cheb_points.py >}}
+```
+:::
+
+::: {.sidebox}
+They are the projections of equispaced points $\theta_j = j\pi/N$ on the upper
+unit semicircle. With $N/\pi$ points per unit of $\theta$ and
+$|dx| = \sin\theta\,|d\theta|$, the density is
+$\dfrac{N}{\pi\sin\theta} = \dfrac{N}{\pi\sqrt{1 - x^2}}$.
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 2. The list of names at the bottom of p. 2 ends with a comma (it may
+have been cut off). Added: the relation to T_N, the ordering of the points, the
+geometric picture (figures/chap_05/cheb_points.py, N = 12) and the check that the
+Chebyshev points have the density of the previous slide.
+:::
+
+## Program 9: three sets of interpolation points {.dense}
+
+Program 9 interpolates the [Runge function]{.red} $u(x) = 1/(1 + 16x^2)$ on
+$[-1, 1]$ by a polynomial of degree $N = 32$ in $N + 1$ points of three kinds:
+
+- [equispaced points]{.blue} $\;x_j = -1 + 2j/N$;
+- [Chebyshev points]{.blue} $\;x_j = \cos(j\pi/N)$;
+- [Gauss points]{.blue}: the $N - 1$ Legendre--Gauss points (the zeros of the
+  Legendre polynomial $P_{N-1}$, computed by `lgwt`) together with $x = \pm 1$.
+  Like the Chebyshev points, they have the density $N/(\pi\sqrt{1 - x^2})$.
+
+::: {.sidebox}
+[Lagrange form of the interpolant]{.boxtitle}
+$$
+p(x) = \sum_{j} u_j\,\ell_j(x), \qquad
+\ell_j(x) = \prod_{k \ne j} \frac{x - x_k}{x_j - x_k}, \qquad \ell_j(x_k) = \delta_{jk}.
+$$
+The program evaluates the $\ell_j$ directly; `polyfit` would solve an
+ill-conditioned (Vandermonde) system for the coefficients of $p$.
+:::
+
+::: {.notes}
+Source: course program p09.m (not described in the handwritten notes; Trefethen
+shows Program 9 at this point of the chapter). The Gauss points of the program
+are the Legendre-Gauss points plus the two endpoints; they are not the
+Legendre-Gauss-Lobatto points (zeros of P_N' plus the endpoints), but they have
+the same asymptotic density.
+:::
+
+## The function lgwt {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/lgwt_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/lgwt_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/lgwt.m >}}
+```
+:::
+
+::: {.notes}
+The nodes are the zeros of the Legendre polynomial P_N, found by Newton's
+method. P_N and its derivative are evaluated with the three-term recurrence
+k P_k(x) = (2k - 1) x P_{k-1}(x) - (k - 1) P_{k-2}(x); the initial guess is
+close to the Chebyshev points cos((2j + 1) pi/(2N)).
+:::
+
+## Program 9: polynomial interpolation in three point sets {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p09_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p09_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p09.m >}}
+```
+:::
+
+::: {.notes}
+The Python versions drop the commented-out polyfit lines and the axis call for
+the equispaced case, which the MATLAB program immediately overrides; all three
+panels use the axis [-1.1, 1.1] x [-1, 1.5].
+:::
+
+## Output 9
+
+::: {.fig-fill style="width: 62%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p09_np.py >}}
+```
+:::
+
+Equispaced points: wild oscillations near $x = \pm 1$, maximum error
+$\approx 7 \times 10^2$ (the [Runge phenomenon]{.red}). Chebyshev and Gauss points:
+maximum error $\approx 3.5 \times 10^{-4}$.
+
+::: {.notes}
+Program 9 with N = 32 and u(x) = 1/(1 + 16 x^2). The equispaced interpolant
+leaves the plotted window near the ends. The errors are explained at the end
+of the chapter (slide "Example: the Runge function revisited").
+:::
+
+## Why does the distribution of the points matter?
+
+If $u \in C^{N+1}[-1, 1]$ and $p_N$ interpolates $u$ in $x_0, \dots, x_N$, then for
+each $x \in [-1, 1]$ there is a $\xi \in (-1, 1)$ such that
+$$
+u(x) - p_N(x) = \frac{u^{(N+1)}(\xi)}{(N+1)!}\;\ell(x),
+\qquad \ell(x) = \prod_{j=0}^{N} (x - x_j).
+$$
+
+- The grid enters only through the [node polynomial]{.red} $\ell$: a [monic
+  polynomial whose roots are the grid points]{.red}.
+- A good grid makes $|\ell(x)|$ small, and of the same size everywhere on $[-1, 1]$.
+
+::: {.keybox}
+How large is a monic polynomial on $[-1, 1]$, given the distribution of its
+roots? $\quad\Rightarrow\quad$ [potential theory]{.red}
+:::
+
+::: {.notes}
+Added slide (the standard interpolation error formula) to motivate the
+potential theory of pp. 3-7. The node polynomial has degree N + 1; the potential
+theory below uses a polynomial of degree N. The difference does not affect the
+asymptotic conclusions.
+:::
+
+## Potential theory: from a polynomial to a potential
+
+Let $p(z) = \prod_{k=1}^{N} (z - z_k) = (z - z_1)\cdots(z - z_N)$ be a
+[monic polynomial]{.red} of degree $N$, whose roots $\{z_k\}$, counted with
+multiplicity, may be complex. Then
+$$
+|p(z)| = \prod_{k=1}^{N} |z - z_k|
+\quad\Longrightarrow\quad
+\log|p(z)| = \sum_{k=1}^{N} \log|z - z_k|.
+$$
+
+. . .
+
+::: {.keybox}
+We now consider
+$$
+\phi_N(z) = \frac{1}{N}\sum_{k=1}^{N} \log|z - z_k|.
+$$
+This function is [harmonic]{.red} in the complex plane except at the roots: with
+$z = x + iy$, it satisfies Laplace's equation
+$\partial^2\phi_N/\partial x^2 + \partial^2\phi_N/\partial y^2 = 0$ everywhere
+except at $\{z_k\}$.
+:::
+
+::: {.notes}
+Source: p. 3. Reason for harmonicity: log|z - z_k| is the real part of
+log(z - z_k), which is analytic away from z_k. The notes first write "except at
+(x_k, y_k)" and then correct it to "except at {z_k}"; the two mean the same
+point, z_k = x_k + i y_k.
+:::
+
+## The potential of $N$ point charges {.dense}
+
+:::: {.columns}
+::: {.column width="50%"}
+$\phi_N(z)$ is the [potential]{.red} at $z$ due to charges at $z_1, \dots, z_N$,
+each of strength $1/N$ and each contributing the potential
+$\tfrac{1}{N}\log|z - z_k|$. For example, for $N = 3$:
+$$
+\phi_3(z) = \tfrac13\big(\log|z - z_1| + \log|z - z_2| + \log|z - z_3|\big).
+$$
+:::
+
+::: {.column width="50%"}
+::: {.fig-fill style="width: 64%" pdf-height="0.36"}
+```{python}
+{{< include figures/chap_05/charges.py >}}
+```
+:::
+:::
+::::
+
+. . .
+
+Multiplying by $N$ gives $N\phi_N(z) = \sum_{k=1}^{N} \log|z - z_k|$, and hence
+$$
+e^{N\phi_N(z)} = \exp\Big(\log \prod_{k=1}^{N} |z - z_k|\Big)
+= \prod_{k=1}^{N} |z - z_k| = |p(z)|.
+$$
+
+::: {.keybox}
+The size of $p(z)$ and the value of $\phi_N(z)$ correspond:
+$\qquad |p(z)| = e^{N\phi_N(z)}$.
+:::
+
+::: {.notes}
+Source: p. 4. The sketch of the notes is redrawn (figures/chap_05/charges.py).
+In two dimensions the potential of a point charge is proportional to the
+logarithm of the distance.
+:::
+
+## What the correspondence tells us
+
+::: {.keybox}
+$$
+|p(z)| = e^{N\phi_N(z)}
+$$
+:::
+
+- If $\phi_N(z)$ is approximately constant for $z \in [-1, 1]$, then $|p(z)|$ is
+  approximately constant there too (more precisely, $|p(z)|^{1/N} = e^{\phi_N(z)}$ is).
+
+. . .
+
+- If $\phi_N(z)$ varies along $[-1, 1]$, on the other hand, the effect on $|p(z)|$
+  is variations that [grow exponentially with $N$]{.red}: a difference $\Delta$
+  between two values of $\phi_N$ becomes a factor $e^{N\Delta}$ between the
+  corresponding values of $|p|$.
+
+. . .
+
+So a good grid is one whose potential is (nearly) [constant on $[-1, 1]$]{.red}.
+
+::: {.notes}
+Source: p. 5 (top). Corrected: the notes say "p(z) is approximately constant";
+it is |p(z)|. The factor e^{N Delta} and the last line are added.
+:::
+
+## The limit $N \to \infty$: point densities
+
+In this framework we may take the limit $N \to \infty$ and think of points $\{x_j\}$
+distributed in $[-1, 1]$ according to a [density function]{.red} $\rho(x)$ with
+$\int_{-1}^{1} \rho(x)\,dx = 1$.
+
+- The number of grid points in an interval $[a, b]$ is then approximately
+  $\displaystyle N\int_a^b \rho(x)\,dx$.
+- The potential becomes
+  $\displaystyle \phi(z) = \int_{-1}^{1} \rho(x)\log|z - x|\,dx$.
+- Example: the density $N/(\pi\sqrt{1 - x^2})$ above is $N\rho(x)$ with
+  $\rho(x) = 1/(\pi\sqrt{1 - x^2})$.
+
+::: {.sidebox}
+[Remark]{.boxtitle}
+For finite $N < \infty$, $\rho$ must be a sum of Dirac delta functions of
+amplitude $N^{-1}$, $\;\rho(x) = N^{-1}\sum_j \delta(x - x_j)$, which gives
+back $\phi_N(z)$ exactly. In the limit $N \to \infty$, we may take $\rho$ to be
+smooth.
+:::
+
+::: {.notes}
+Source: p. 5 (bottom) and p. 6. The integral formula for the potential, which
+the notes give on p. 6 for equispaced points, is stated here for a general
+density; the remark that the delta-function density reproduces phi_N is added.
+:::
+
+## Equispaced points: the potential
+
+For equispaced points the limit density is [uniform]{.red}:
+$\;\rho(x) = \tfrac12,\; x \in [-1, 1]$. The corresponding potential is
+$$
+\phi(z) = \frac12\int_{-1}^{1} \log|z - x|\,dx
+= -1 + \frac12\operatorname{Re}\big\{(z + 1)\log(z + 1) - (z - 1)\log(z - 1)\big\},
+$$
+where $\operatorname{Re}$ denotes the real part.
+
+::: {.sidebox}
+[On the interval itself]{.boxtitle}
+For real $x \in [-1, 1]$, split the integral at $t = x$ and use
+$\int_0^a \log s\,ds = a\log a - a$:
+$$
+\phi(x) = \frac12\Big(\int_0^{1+x}\!\log s\,ds + \int_0^{1-x}\!\log s\,ds\Big)
+= -1 + \frac12\big[(1 + x)\log(1 + x) + (1 - x)\log(1 - x)\big].
+$$
+:::
+
+Hence [$\phi(0) = -1$]{.red} and [$\phi(\pm 1) = -1 + \log 2$]{.red}.
+
+::: {.notes}
+Source: p. 6. Corrected: inside Re{...} the notes have "+ (z - 1)/2 log(z - 1)";
+the correct sign is minus. (With a plus sign, phi(-1) would be -1 - log 2,
+contradicting the symmetry phi(-z) = phi(z) and the value -1 + log 2 stated in
+the notes.) The formula was checked against numerical quadrature. The
+derivation on [-1, 1] is added.
+:::
+
+## Equispaced points: the conclusion
+
+::: {.keybox}
+[Conclusion]{.boxtitle}
+If a polynomial $p$ has roots equally spaced in $[-1, 1]$, then it takes values
+about [$2^N$ times larger]{.red} near $x = \pm 1$ than near $x = 0$:
+$$
+|p(x)| \simeq e^{N\phi(x)} =
+\begin{cases}
+(2/e)^N & \text{near } x = \pm 1,\\
+(1/e)^N & \text{near } x = 0.
+\end{cases}
+$$
+:::
+
+- The ratio is $e^{N(\phi(\pm 1) - \phi(0))} = e^{N\log 2} = 2^N$.
+- Applied to the node polynomial $\ell$: the interpolation error near the ends
+  can be up to $2^N$ times larger than in the middle. This is the
+  [Runge phenomenon]{.red} of Output 9.
+
+::: {.notes}
+Source: p. 6. The approximation |p(x)| ~ e^{N phi(x)} holds in the sense of N-th
+roots (to leading exponential order), away from the roots themselves. The link
+to the node polynomial is added.
+:::
+
+## Chebyshev points: the potential
+
+For Chebyshev points the density is
+$\;\rho(x) = \dfrac{1}{\pi\sqrt{1 - x^2}},\; x \in [-1, 1]$.
+The corresponding potential is
+$$
+\phi(z) = \int_{-1}^{1} \rho(x)\log|z - x|\,dx = \log\frac{|z + \sqrt{z^2 - 1}|}{2},
+$$
+with the branch of the square root for which $|z + \sqrt{z^2 - 1}| \ge 1$.
+
+. . .
+
+On the interval, write $x = \cos\theta$: then $\sqrt{x^2 - 1} = \pm i\sin\theta$
+and $|\cos\theta \pm i\sin\theta| = 1$, so
+$$
+\phi(x) = \log\tfrac12 = -\log 2 \quad \text{for every } x \in [-1, 1],
+$$
+and therefore [$|p(x)| \simeq e^{N\phi(x)} = 2^{-N}$ for $x \in [-1, 1]$]{.red}.
+
+::: {.notes}
+Source: p. 7. Corrected: the notes (like Trefethen's eq. (5.6)) write
+|z - sqrt(z^2 - 1)|. With the usual branch, sqrt(z^2 - 1) ~ z for large |z|,
+this tends to 0 and its logarithm to minus infinity, whereas phi(z) ~ log|z|.
+Since (z + sqrt(z^2 - 1))(z - sqrt(z^2 - 1)) = 1, the correct choice is the root
+of modulus >= 1; checked against numerical quadrature. On [-1, 1] both roots
+have modulus 1, so the conclusion phi = -log 2 is unaffected. The computation on
+the interval is added.
+:::
+
+## Level curves of the Chebyshev potential {.dense}
+
+:::: {.columns}
+::: {.column width="50%"}
+- The level curves of $\phi(z)$ are the [ellipses with foci $\pm 1$]{.red}.
+- Along such an ellipse, with semi-axes $a \ge b$, the value of $\phi$ is the
+  logarithm of half the sum of the semi-axes:
+  $$
+  \phi = \log\frac{a + b}{2}.
+  $$
+- In particular, the degenerate ellipse $[-1, 1]$ ($a = 1$, $b = 0$) is a level
+  curve, on which $\phi = -\log 2$.
+:::
+
+::: {.column width="50%"}
+::: {.fig-fill pdf-height="0.5"}
+```{python}
+{{< include figures/chap_05/cheb_levels.py >}}
+```
+:::
+:::
+::::
+
+::: {.sidebox}
+[Why ellipses?]{.boxtitle}
+Put $w = z + \sqrt{z^2 - 1}$, $|w| = R \ge 1$: then $z = \tfrac12(w + w^{-1})$
+and $\phi(z) = \log(R/2)$. For $w = Re^{i\theta}$, $z = a\cos\theta + i\,b\sin\theta$
+with $a, b = \tfrac12(R \pm R^{-1})$: an ellipse with $a^2 - b^2 = 1$ (foci $\pm 1$)
+and $a + b = R$.
+:::
+
+::: {.notes}
+Source: p. 7 ("Explanation"). The derivation through the map
+z = (w + 1/w)/2 (Joukowski map) and the figure (figures/chap_05/cheb_levels.py)
+are added.
+:::
+
+## Chebyshev points: the conclusion
+
+::: {.keybox}
+[Conclusion]{.boxtitle}
+If a monic polynomial $p$ has $N$ roots spaced according to the Chebyshev
+distribution in $[-1, 1]$, then it oscillates between values of comparable size,
+of the order of $2^{-N}$, [throughout $[-1, 1]$]{.red}:
+$\;|p(x)| \simeq e^{N\phi(x)} = 2^{-N}$.
+:::
+
+- There is no growth towards the ends: the node polynomial of Chebyshev (or Gauss)
+  points has the same size everywhere, so the Runge phenomenon does not occur.
+
+::: {.sidebox}
+[Example]{.boxtitle}
+$p(x) = 2^{1-N}T_N(x)$ is monic, its roots $\cos\frac{(2k-1)\pi}{2N}$,
+$k = 1, \dots, N$, have the Chebyshev distribution, and
+$|p(x)| = 2^{1-N}|\cos(N\theta)| \le 2 \cdot 2^{-N}$ for $x = \cos\theta \in [-1, 1]$.
+:::
+
+::: {.notes}
+Source: p. 7. The remark on the node polynomial and the example are added.
+2^(1-N) T_N is the monic polynomial of degree N with the smallest maximum
+modulus on [-1, 1].
+:::
+
+## Equispaced versus Chebyshev roots
+
+::: {.fig-fill style="width: 92%" pdf-height="0.55"}
+```{python}
+{{< include figures/chap_05/node_poly.py >}}
+```
+:::
+
+For $N = 20$ roots, $|p(x)|$ grows by a factor of about $2^{20} \approx 10^6$ from the
+centre to the ends for equispaced roots, but keeps the same amplitude $\approx 2^{-20}$
+for Chebyshev roots. The dashed lines are the estimates $e^{N\phi(x)}$.
+
+::: {.notes}
+Added figure (figures/chap_05/node_poly.py). Equispaced roots: midpoints
+x_k = -1 + (2k - 1)/N; Chebyshev roots: the zeros of T_N, so that
+|p(x)| = 2^(1-N) |T_N(x)|.
+:::
+
+## Setting for the accuracy theorem
+
+We consider
+
+- a function $u$, and a sequence of sets of interpolation points $\{x_j\}_N$,
+  $N = 1, 2, \dots$, that converge to a density function $\rho$ as $N \to \infty$;
+- the corresponding potential
+  $$
+  \phi(z) = \int_{-1}^{1} \rho(x)\log|z - x|\,dx;
+  $$
+- its largest value on the interval,
+  $$
+  \phi_{[-1,1]} = \sup_{x \in [-1,1]} \phi(x);
+  $$
+- for each $N$, the polynomial $p_N$ of degree $\le N$ that interpolates $u$ at the
+  points $\{x_j\}_N$.
+
+::: {.notes}
+Source: p. 8. Corrected typo: "as n -> infinity" should read "as N -> infinity".
+The hypotheses of the theorem are listed separately to keep the statement short.
+Examples: phi_[-1,1] = -1 + log 2 for equispaced points (attained at x = +-1),
+-log 2 for Chebyshev points.
+:::
+
+## Theorem: accuracy of polynomial interpolation
+
+::: {.keybox}
+[Theorem (accuracy of polynomial interpolation)]{.boxtitle}
+If there exists a constant $\phi_u > \phi_{[-1,1]}$ such that $u$ is analytic
+throughout the closed region
+$$
+\{z \in \mathbb{C} : \phi(z) \le \phi_u\},
+$$
+then there exists a constant $C > 0$ such that for all $x \in [-1, 1]$ and all $N$,
+$$
+|u(x) - p_N(x)| \le C\,e^{-N(\phi_u - \phi_{[-1,1]})}.
+$$
+The same estimate holds, though with a new constant $C$ (still independent of $x$
+and $N$), for the difference of the $\nu$th derivatives,
+$u^{(\nu)} - p_N^{(\nu)}$, for any $\nu \ge 1$.
+:::
+
+. . .
+
+The region $\{\phi \le \phi_u\}$ contains $[-1, 1]$. The larger the region in which
+$u$ is analytic (the larger $\phi_u$), the faster the [geometric convergence]{.red}.
+
+::: {.notes}
+Source: pp. 8-9. Corrected typo on p. 9: "stiff independent" should read
+"still independent". The last two sentences, which say how to read the
+theorem, are added.
+:::
+
+## Theorem: accuracy of Chebyshev spectral differentiation {.dense}
+
+::: {.keybox}
+[Theorem (accuracy of Chebyshev spectral differentiation)]{.boxtitle}
+Suppose $u$ is analytic on and inside the ellipse with foci $\pm 1$ on which the
+Chebyshev potential takes the value $\phi_f$, that is, the ellipse whose semi-major
+and semi-minor axis lengths sum to $K = e^{\phi_f + \log 2}$. Let $w$ be the
+$\nu$th Chebyshev spectral derivative of $u$ ($\nu \ge 1$). Then
+$$
+|w_j - u^{(\nu)}(x_j)| = O\big(e^{-N(\phi_f + \log 2)}\big) = O(K^{-N})
+\quad \text{as } N \to \infty.
+$$
+:::
+
+- Here $w_j = p_N^{(\nu)}(x_j)$, with $p_N$ the interpolant in the Chebyshev points
+  (Chapter 6).
+
+::: {.sidebox}
+[From the previous theorem]{.boxtitle}
+For Chebyshev points $\phi_{[-1,1]} = -\log 2$, and $\{\phi \le \phi_f\}$ is the closed
+ellipse with $a + b = 2e^{\phi_f} = K$. With $\phi_u = \phi_f$:
+$\;\phi_u - \phi_{[-1,1]} = \phi_f + \log 2 = \log K$, $\;e^{-N\log K} = K^{-N}$.
+:::
+
+::: {.notes}
+Source: p. 9. The meaning of the spectral derivative and the derivation from
+the previous theorem (its derivative estimate, evaluated at the grid points)
+are added.
+:::
+
+## Example: the Runge function revisited
+
+$u(x) = 1/(1 + 16x^2)$ is analytic except at its poles $z = \pm i/4$.
+
+:::: {.columns}
+::: {.column width="56%"}
+- [Chebyshev:]{.blue} the largest pole-free ellipse passes through $\pm i/4$:
+  $$
+  K = \Big|\frac{i}{4} + \frac{i\sqrt{17}}{4}\Big| = \frac{1 + \sqrt{17}}{4} \approx 1.28.
+  $$
+  For $N = 32$, $K^{-32} \approx 3.6 \times 10^{-4}$; Output 9 gives $3.4 \times 10^{-4}$.
+- [Equispaced:]{.blue} $\phi(\pm i/4) \approx -0.638 < \phi_{[-1,1]} \approx -0.307$.
+  The poles lie inside the level curve through $\pm 1$, so no $\phi_u$ exists:
+  the theorem promises nothing, and the interpolants [diverge]{.red}.
+:::
+
+::: {.column width="44%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_05/runge_regions.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Added example. Strictly, the pole lies on the ellipse, so the theorem gives
+O(K'^(-N)) for every K' < K; in practice the error behaves like K^(-N). The
+figure (figures/chap_05/runge_regions.py) shows the level curves of both
+potentials, the poles and, in red, the level curve through +-1 (equispaced) and
+the ellipse through +-i/4 (Chebyshev).
+:::
+
+## The Runge function: convergence and divergence
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include figures/chap_05/runge_convergence.py >}}
+```
+:::
+
+The Chebyshev errors follow $K^{-N}$ closely. The equispaced errors grow at about the
+rate $e^{N(\phi(1) - \phi(i/4))} \approx 1.39^N$ set by the potential difference
+between the endpoints and the poles.
+
+::: {.notes}
+Added figure (figures/chap_05/runge_convergence.py), computed with the
+barycentric interpolation formula. The divergence rate is not in the notes: by
+the Hermite integral formula, a pole z_p contributes an error of size about
+e^{N(phi(x) - phi(z_p))} at x, which is largest at x = +-1.
+:::
+
+## Summary
+
+::: {.keybox}
+- For non-periodic functions on $[-1, 1]$ we use [polynomial]{.red} interpolation,
+  but not in equispaced points: there the errors can grow like $2^N$ (Runge).
+- Good grids [cluster]{.red} near $\pm 1$ with density $N/(\pi\sqrt{1 - x^2})$,
+  e.g. the Chebyshev points $x_j = \cos(j\pi/N)$.
+- Potential theory: $|p(z)| = e^{N\phi_N(z)}$. With Chebyshev-distributed roots,
+  $|p| \approx 2^{-N}$ throughout $[-1, 1]$; with equispaced roots, $|p|$ is $2^N$ times
+  larger near $\pm 1$ than near $0$.
+- If $u$ is analytic inside the ellipse with foci $\pm 1$ and $a + b = K$, Chebyshev
+  interpolation and spectral differentiation converge like $O(K^{-N})$.
+:::
+
+**Next (Chapter 6):** Chebyshev differentiation matrices. Differentiating the
+interpolant in the Chebyshev points gives the matrix $D_N$.
+
+::: {.notes}
+Summary of the chapter.
+:::

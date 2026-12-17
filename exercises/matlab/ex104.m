@@ -1,4 +1,4 @@
-%EX106 -- Exercise 10.6
+%EX104 -- Exercise 10.4
 % Solve the 
 
 close all;
@@ -18,7 +18,7 @@ nplot = length(tSlide);
 t = zeros(nplot,1);
 % Initial condition.
 iu = zeros(1,N);
-iu(x <= 0) = sin(x(x<=0).^2);
+iu(x <= 0) = sin(x(x<=0)).^2;
 iu(x > 0) = 0;
 
 % Solution vector.

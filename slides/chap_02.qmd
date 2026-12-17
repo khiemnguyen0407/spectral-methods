@@ -1,0 +1,835 @@
+---
+title: "Unbounded Grids: The Semidiscrete Fourier Transform"
+subtitle: "Chapter 2"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From Chapter 1 to Chapter 2
+
+Chapter 1 ended with a design principle: take [one global interpolant]{.red} $p$
+with $p(x_j) = u_j$ for all $j$, and set $w_j = p'(x_j)$.
+
+::: {.keybox}
+On an equispaced grid that extends to infinity in both directions, which
+interpolant $p$ should we choose, and which differentiation matrix does it give?
+:::
+
+Our route through this chapter:
+
+1. Review the Fourier transform on $\mathbb{R}$.
+2. Restrict $x$ to the grid $h\mathbb{Z}$: [aliasing]{.red} bounds the wavenumbers.
+3. The semidiscrete Fourier transform gives the [band-limited interpolant]{.red}.
+4. Differentiating it gives the spectral [differentiation matrix]{.red} $D$.
+
+::: {.notes}
+Source: added for the slides. It picks up the last slides of Chapter 1 (design
+principle for spectral collocation methods). The infinite grid has no boundaries,
+which makes the analysis clean; finite periodic grids follow in Chapter 3.
+:::
+
+## Review: the Fourier transform
+
+For a function $u$ defined on $\mathbb{R}$:
+
+::: {.keybox}
+$$
+\begin{aligned}
+&{\color{#c62a3d}\text{Fourier transform:}} &
+\hat u(k) &= \int_{-\infty}^{\infty} e^{-ikx}\, u(x)\, dx, & k &\in \mathbb{R},\\
+&{\color{#c62a3d}\text{Inverse Fourier transform:}} &
+u(x) &= \frac{1}{2\pi}\int_{-\infty}^{\infty} e^{ikx}\, \hat u(k)\, dk, & x &\in \mathbb{R}.
+\end{aligned}
+$$
+:::
+
+- $x$ is the [physical variable]{.blue}; $k$ is the [Fourier variable]{.blue}, or [wavenumber]{.blue}.
+- $\hat u(k)$ can be interpreted as the [amplitude density]{.red} of $u$ at the wavenumber $k$.
+
+. . .
+
+In this chapter $x$ ranges over a grid $h\mathbb{Z}$ rather than over $\mathbb{R}$.
+What happens to $k$?
+
+::: {.notes}
+Source: p. 1.
+:::
+
+## Our infinite grid
+
+$$
+h\mathbb{Z} = \{\, x_j = jh \;:\; j \in \mathbb{Z} \,\}, \qquad
+h > 0 \text{ the grid spacing}, \quad \mathbb{Z} \text{ the set of all integers}.
+$$
+
+::: {.fig-fill style="width: 80%" pdf-height="0.36"}
+```{python}
+{{< include figures/chap_02/grid.py >}}
+```
+:::
+
+::: {.keybox}
+Key fact, explained on the next slides: because $x$ is [discrete]{.red}, the
+wavenumber $k$ becomes [bounded]{.red}. The reason is a phenomenon known as
+[aliasing]{.red}.
+:::
+
+::: {.notes}
+Source: pp. 1-2. The number lines (figures/chap_02/grid.py) redraw the sketches
+for h = 1 and h = 1/2 on p. 2. The "Remember" box of p. 2 is split: the key fact
+is announced here and the full statement (table) follows the aliasing argument.
+:::
+
+## Aliasing
+
+:::: {.columns}
+::: {.column width="57%"}
+On $\mathbb{R}$, the complex exponentials
+$$
+f(x) = e^{ik_1x}, \qquad g(x) = e^{ik_2x}
+$$
+are different functions whenever $k_1 \ne k_2$.
+
+Restricted to $h\mathbb{Z}$, they take the values
+$f_j = e^{ik_1x_j}$ and $g_j = e^{ik_2x_j}$, whose ratio is
+$$
+\frac{f_j}{g_j} = \frac{e^{ik_1x_j}}{e^{ik_2x_j}} = e^{i(k_1-k_2)x_j}
+= e^{i(k_1-k_2)hj}.
+$$
+If $(k_1 - k_2)h = 2\pi n$ for an integer $n$, then
+$f_j/g_j = e^{2\pi i\, nj} = 1$, that is,
+[$f_j = g_j$ at every grid point]{.red}.
+:::
+
+::: {.column width="43%"}
+::: {.sidebox}
+[Reminders]{.boxtitle}
+Euler's formula, with $i$ the imaginary unit ($i^2 = -1$):
+$$
+e^{i\theta} = \cos\theta + i\sin\theta.
+$$
+Hence
+$$
+\begin{aligned}
+f(x) &= \cos(k_1x) + i\sin(k_1x),\\
+g(x) &= \cos(k_2x) + i\sin(k_2x).
+\end{aligned}
+$$
+For $a, b \in \mathbb{C}$: $\; e^a/e^b = e^{a-b}$.
+
+For $m \in \mathbb{Z}$: $\; e^{2\pi i m} = 1$.
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 3. Added the last step e^{2 pi i n j} = 1 (n j is an integer), which
+is why the ratio equals one.
+:::
+
+## Aliases of a wavenumber
+
+$$
+(k_1 - k_2)\,h = 2\pi n \iff k_1 - k_2 = 2\pi n/h, \quad n \in \mathbb{Z}
+\qquad\Longrightarrow\qquad f_j = g_j \;\text{ for all } j.
+$$
+
+::: {.fig-fill style="width: 50%" pdf-height="0.5"}
+```{python}
+{{< include figures/chap_02/aliasing.py >}}
+```
+:::
+
+::: {.keybox}
+On $h\mathbb{Z}$, $e^{ikx}$ is matched by infinitely many exponentials
+$e^{i(k + 2\pi n/h)x}$, $n \in \mathbb{Z}$: the [aliases]{.red} of $k$.
+Likewise for $\cos(kx)$ and $\sin(kx)$.
+:::
+
+::: {.notes}
+Source: p. 4. The notes call the integer N; it is renamed n here because N will
+denote the number of grid points from Chapter 3 on. The figure
+(figures/chap_02/aliasing.py) is added: cos(pi x/4) and cos(9 pi x/4) agree on
+the integers (h = 1).
+:::
+
+## Wavenumbers on the grid
+
+On $h\mathbb{Z}$ a wavenumber cannot be told apart from its aliases, so it suffices
+to measure wavenumbers in [one interval of length $2\pi/h$]{.red}. For reasons of
+symmetry we choose
+$$
+k \in \left[-\frac{\pi}{h}, \frac{\pi}{h}\right].
+$$
+[Examples:]{.blue} $\; h = 1 \Rightarrow k \in [-\pi, \pi]$; $\quad h = \tfrac12 \Rightarrow
+k \in [-2\pi, 2\pi]$; $\quad h = 2 \Rightarrow k \in [-\tfrac{\pi}{2}, \tfrac{\pi}{2}]$.
+The finer the grid, the wider the band of wavenumbers it can represent.
+
+::: {.keybox}
+$$
+\begin{array}{llll}
+\text{Physical space:} & \text{discrete,} & \text{unbounded:} & x \in h\mathbb{Z}\\
+ & \quad\updownarrow & \quad\updownarrow & \\
+\text{Fourier space:} & \text{bounded,} & \text{continuous:} & k \in [-\pi/h,\, \pi/h]
+\end{array}
+$$
+:::
+
+::: {.notes}
+Source: p. 4 (interval and examples) and p. 2 (the "Remember" table). Detail: the
+endpoints -pi/h and pi/h are themselves aliases of each other (they differ by
+2 pi/h); on the grid both give the sawtooth exp(i pi j) = (-1)^j. This does not
+matter for the integrals below.
+:::
+
+## The semidiscrete Fourier transform
+
+Let $v$ be a grid function on $h\mathbb{Z}$, $v_j = v(x_j)$, with $\sum_j |v_j| < \infty$.
+
+:::: {.columns}
+::: {.column width="50%"}
+::: {.keybox}
+[Semidiscrete Fourier transform]{.red}
+$$
+\hat v(k) = h \sum_{j=-\infty}^{\infty} e^{-ikx_j}\, v_j,
+\quad k \in \left[-\frac{\pi}{h}, \frac{\pi}{h}\right]
+$$
+[Inverse semidiscrete Fourier transform]{.red}
+$$
+v_j = \frac{1}{2\pi} \int_{-\pi/h}^{\pi/h} e^{ikx_j}\, \hat v(k)\, dk,
+\quad j \in \mathbb{Z}
+$$
+:::
+:::
+
+::: {.column width="50%"}
+::: {.sidebox}
+[Why the inverse formula holds]{.boxtitle}
+Insert $\hat v$ and use
+$$
+\int_{-\pi/h}^{\pi/h} e^{ik(x_j - x_m)}\, dk =
+\begin{cases} 2\pi/h, & m = j,\\ 0, & m \ne j: \end{cases}
+$$
+$$
+\frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx_j}\, \hat v(k)\, dk
+= \frac{h}{2\pi}\cdot\frac{2\pi}{h}\, v_j = v_j.
+$$
+:::
+:::
+::::
+
+Note: $\hat v(k + 2\pi/h) = \hat v(k)$. Aliasing again: one period of $k$ suffices.
+
+::: {.notes}
+Source: p. 5. Added: the summability assumption (it makes the sum converge
+absolutely and uniformly in k), the verification of the inverse
+formula (for m != j the integral is 2 sin(pi (j - m))/((j - m) h) = 0), and the
+periodicity of v-hat, which links the definition to the aliasing argument.
+:::
+
+## Semidiscrete versus continuous transform
+
+Suppose $v_j = u(x_j)$ are samples of a function $u$ defined on $\mathbb{R}$:
+
+$$
+\begin{array}{ccc}
+\hat u(k) = \displaystyle\int_{-\infty}^{\infty} e^{-ikx}\, u(x)\, dx
+& \xrightarrow{\text{ trapezoidal rule }}
+& \hat v(k) = h\displaystyle\sum_{j=-\infty}^{\infty} e^{-ikx_j}\, v_j\\[10pt]
+u(x) = \dfrac{1}{2\pi}\displaystyle\int_{-\infty}^{\infty} e^{ikx}\, \hat u(k)\, dk
+& \xrightarrow{\text{ truncate } \mathbb{R} \text{ to } [-\pi/h,\,\pi/h] }
+& v_j = \dfrac{1}{2\pi}\displaystyle\int_{-\pi/h}^{\pi/h} e^{ikx_j}\, \hat v(k)\, dk
+\end{array}
+$$
+
+(i) $\hat v$ is the [trapezoidal rule]{.red} with step $h$ applied to the Fourier
+integral (on all of $\mathbb{R}$ the rule has no end corrections: it is $h$ times
+the sum of the samples).
+(ii) $v_j$ is the inverse Fourier integral at $x = x_j$, with $\mathbb{R}$
+[truncated]{.red} to $[-\pi/h, \pi/h]$.
+
+As $h \to 0$, the semidiscrete pair converges to the continuous pair.
+
+::: {.notes}
+Source: p. 5 (Remark). The two remarks are arranged side by side with the
+formulas they compare. "Converges" is meant formally: for smooth, rapidly
+decaying u, the sums and integrals tend to their continuous counterparts.
+:::
+
+## A new name for an old concept
+
+"Semidiscrete Fourier transform" may sound unfamiliar: it is a new name for an
+old concept.
+
+- A [Fourier series]{.blue} represents a function on a bounded interval as a sum of
+complex exponentials at [discrete]{.red} wavenumbers:
+$$
+f(x) = \sum_{n=-\infty}^{\infty} \hat f(n)\, e^{inx}, \qquad x \in [-\pi, \pi].
+$$
+- The [semidiscrete Fourier transform]{.blue} is the same pairing with the roles
+reversed: the [space]{.red} variable is discrete and the [Fourier]{.red} variable
+ranges over a bounded interval.
+
+::: {.sidebox}
+For $h = 1$: $\;\hat v(k) = \sum_j v_j e^{-ijk}$, $k \in [-\pi, \pi]$, is a Fourier
+series in $k$ with coefficients $\hat f(n) = v_{-n}$, and the inverse transform is
+the familiar formula for these coefficients. Mathematically, the theory is that
+of Fourier series, one of the most extensively studied branches of mathematics.
+:::
+
+::: {.notes}
+Source: p. 6 (digression). The notes say "our concern here is the inverse
+problem"; written here as "the roles are reversed" to avoid confusion with
+inverse problems in the technical sense. The dictionary for h = 1 is added.
+:::
+
+## The band-limited interpolant
+
+We know the values $v_j$ of a "hidden" function $v(x)$ only at the grid points.
+Having computed $\hat v(k)$ for all $k \in [-\pi/h, \pi/h]$, we define our
+interpolant by
+
+::: {.keybox}
+$$
+p(x) = \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx}\, \hat v(k)\, dk,
+\qquad x \in \mathbb{R}. \qquad {\color{#c62a3d}(\star)}
+$$
+:::
+
+This is the inverse transform evaluated at [every]{.red} $x \in \mathbb{R}$, not
+only at the grid points. The function $p$ approximates the hidden function $v(x)$.
+
+<br>
+
+::: {.sidebox}
+$$
+\{v_j\}_{j=-\infty}^{\infty}
+\;\Longrightarrow\; \text{compute } \hat v(k)
+\;\Longrightarrow\; \text{construct the interpolant } p(x) \text{ by } {\color{#c62a3d}(\star)}
+$$
+:::
+
+::: {.notes}
+Source: p. 7 (definition, the "Recap" box and the scheme at the bottom of the page).
+:::
+
+## Properties of the interpolant
+
+- $p(x_j) = v_j$ for every $j$: at $x = x_j$, $(\star)$ is the inverse
+  semidiscrete Fourier transform.
+- $p$ is an [analytic]{.red} function of $x$: the integral in $(\star)$ runs over a
+  bounded interval, so it can be differentiated under the integral sign as often
+  as we like.
+- $(\star)$ is the inverse Fourier transform of
+$$
+\hat p(k) = \begin{cases} \hat v(k), & k \in [-\pi/h, \pi/h],\\ 0, & \text{otherwise}. \end{cases}
+$$
+
+::: {.keybox}
+$\hat p$ has compact support in $[-\pi/h, \pi/h]$: $p$ is the
+[band-limited interpolant]{.red} of $v$.
+:::
+
+::: {.notes}
+Source: p. 7. Added the one-line reasons for each property. (In fact p extends
+to an entire function of complex x.)
+:::
+
+## Spectral differentiation on $h\mathbb{Z}$: option 1
+
+::: {.keybox}
+[Option 1 (A)]{.boxtitle}
+
+- Given $v$, determine its band-limited interpolant $p$.
+- Set $w_j = p'(x_j)$.
+:::
+
+. . .
+
+Option 2 works in Fourier space. It rests on a basic property of the Fourier
+transform: if $u$ is differentiable and $u$, $u'$ decay at $\pm\infty$, then
+[$\widehat{u'}(k) = ik\, \hat u(k)$]{.red}.
+
+::: {.sidebox}
+[Proof: integration by parts]{.boxtitle}
+$$
+\widehat{u'}(k) = \int_{-\infty}^{\infty} e^{-ikx} u'(x)\, dx
+= \Big[e^{-ikx}u(x)\Big]_{-\infty}^{\infty} + ik\int_{-\infty}^{\infty} e^{-ikx} u(x)\, dx
+= ik\, \hat u(k).
+$$
+:::
+
+::: {.notes}
+Source: p. 8. Added the decay assumption and the integration-by-parts proof; the
+boundary term vanishes because u decays.
+:::
+
+## Option 2: differentiate in Fourier space
+
+::: {.keybox}
+[Option 2 (B)]{.boxtitle}
+
+1. Given $v$, compute its semidiscrete Fourier transform $\hat v(k)$,
+   $\; k \in [-\pi/h, \pi/h]$.
+2. Multiply by $ik$: $\;\hat w(k) = ik\, \hat v(k)$.
+3. Invert: $\; w_j = \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx_j}\, \hat w(k)\, dk$,
+   $\; j \in \mathbb{Z}$.
+:::
+
+Why option 2 is [equivalent]{.red} to option 1: differentiate $(\star)$ under the
+integral sign,
+$$
+p'(x) = \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx}\, ik\,\hat v(k)\, dk
+\quad\Longrightarrow\quad
+p'(x_j) = \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx_j}\, \hat w(k)\, dk = w_j.
+$$
+
+::: {.notes}
+Source: p. 8. The notes state the equivalence; the two-line argument is added.
+:::
+
+## Building blocks: Kronecker deltas
+
+The [Kronecker delta]{.blue} $\delta^0$ and its shifts $\delta^m$, $m \in \mathbb{Z}$,
+are the grid functions
+$$
+\delta^0_j = \begin{cases} 1, & j = 0,\\ 0, & j \ne 0, \end{cases}
+\qquad
+\delta^m_j = \begin{cases} 1, & j = m,\\ 0, & j \ne m, \end{cases}
+\qquad \text{i.e. } \delta^m_j = \delta^0_{j-m}.
+$$
+
+A general grid function $v$ on $h\mathbb{Z}$ can be written
+$$
+v_j = \sum_{m=-\infty}^{\infty} v_m\, \delta^m_j
+\quad\iff\quad
+v = \sum_{m=-\infty}^{\infty} v_m\, \delta^m.
+$$
+
+::: {.keybox}
+The semidiscrete Fourier transform and its inverse are [linear]{.red}. Hence the
+interpolant of $v$ is the same linear combination of the
+[interpolants of the Kronecker deltas]{.red} $\delta^m$.
+:::
+
+::: {.notes}
+Source: pp. 9-10 (p. 10 is a revised version of p. 9, which writes delta_{j-m}
+instead of delta^m_j; both notations are shown).
+:::
+
+## Reducing the task to $\delta^0$
+
+Let $q(x)$ be the band-limited interpolant of $\delta^0$. Then its translate
+$q(x - x_m)$ is the band-limited interpolant of $\delta^m$.
+
+::: {.sidebox}
+[Why]{.boxtitle}
+$\widehat{\delta^m}(k) = h\sum_j e^{-ikx_j}\delta^m_j = h\, e^{-ikx_m}
+= e^{-ikx_m}\, \widehat{\delta^0}(k)$, so by $(\star)$ the interpolant of
+$\delta^m$ is
+$$
+\frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx}\, e^{-ikx_m}\,\widehat{\delta^0}(k)\, dk
+= \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ik(x - x_m)}\,\widehat{\delta^0}(k)\, dk
+= q(x - x_m).
+$$
+:::
+
+::: {.keybox}
+[Task:]{.red} find the band-limited interpolants of all $\delta^m$
+$\;\Longrightarrow\;$ it suffices to find [the band-limited interpolant of $\delta^0$]{.red}.
+:::
+
+::: {.notes}
+Source: pp. 9-10. The shift argument (why the interpolant of delta^m is
+q(x - x_m)) is added.
+:::
+
+## The band-limited interpolant of $\delta^0$ {.dense}
+
+[Step 1]{.blue}, semidiscrete Fourier transform ($x_0 = 0$):
+$\quad \widehat{\delta^0}(k) = h\sum_j e^{-ikx_j}\,\delta^0_j = h\, e^{-ikx_0} = h.$
+
+[Step 2]{.blue}, the interpolant $(\star)$. For $x \ne 0$:
+$$
+\begin{aligned}
+p(x) &= \frac{1}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx}\, \widehat{\delta^0}(k)\, dk
+= \frac{h}{2\pi}\int_{-\pi/h}^{\pi/h} e^{ikx}\, dk
+= \frac{h}{2\pi}\left[\frac{e^{ikx}}{{\color{#c62a3d} ix}}\right]_{k=-\pi/h}^{k=\pi/h}\\
+&= \frac{h}{2\pi}\cdot\frac{e^{i\pi x/h} - e^{-i\pi x/h}}{ix}
+= \frac{h}{2\pi}\cdot\frac{2i\sin(\pi x/h)}{ix}
+= \frac{\sin(\pi x/h)}{\pi x/h}.
+\end{aligned}
+$$
+For $x = 0$:
+$\quad p(0) = \dfrac{1}{2\pi}\displaystyle\int_{-\pi/h}^{\pi/h} e^{0}\,\widehat{\delta^0}(k)\, dk
+= \dfrac{h}{2\pi}\cdot\dfrac{2\pi}{h} = 1.$
+
+::: {.keybox}
+$$
+p(x) = S_h(x) = \frac{\sin(\pi x/h)}{\pi x/h}, \qquad
+S_h(0) = 1 = \lim_{x\to 0} S_h(x):
+\qquad \text{the } {\color{#c62a3d}\text{sinc function}}.
+$$
+:::
+
+::: {.notes}
+Source: p. 11. Corrected: the notes take the antiderivative of e^{ikx} with
+respect to k as e^{ikx}/(ik) and then divide by i pi/h and -i pi/h; the
+antiderivative is e^{ikx}/(ix) (highlighted), and the difference of the two
+exponentials gives 2i sin(pi x/h). The final result in the notes was correct.
+The value S_h(0) = 1 is the continuous extension of sin(pi x/h)/(pi x/h).
+:::
+
+## The sinc function $S_h$
+
+:::: {.columns}
+::: {.column width="47%"}
+- $S_h$ interpolates $\delta^0$: $\; S_h(0) = 1$ and
+$$
+S_h(x_j) = \frac{\sin(\pi j)}{\pi j} = 0, \quad j \ne 0.
+$$
+- The interpolant of $\delta^m$ is the translate
+$$
+S_h(x - x_m) = \frac{\sin[\pi(x - x_m)/h]}{\pi(x - x_m)/h},
+$$
+with $S_h(x_m - x_m) = S_h(0) = 1$, and zero at all other grid points.
+:::
+
+::: {.column width="53%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_02/sinc.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: pp. 11-12. The check S_h(x_j) = 0 for j != 0 and the figure
+(figures/chap_02/sinc.py, h = 1) are added.
+:::
+
+## Band-limited interpolation: translated sincs
+
+Back to a general grid function $v = \sum_m v_m\, \delta^m$. By linearity:
+
+::: {.keybox .large}
+$$
+p(x) = \sum_{m=-\infty}^{\infty} v_m\,
+\underbrace{S_h(x - x_m)}_{\text{interpolant of } \delta^m}
+$$
+:::
+
+The band-limited interpolant of $v$ is a linear combination of
+[translated sinc functions]{.red}.
+
+<br>
+
+Program 3 evaluates this sum on the grid $h = 1$ for three grid functions: a
+Kronecker delta, a square wave and a hat function. All three vanish for
+$|x_j| > 3$, so the sum is finite.
+
+::: {.notes}
+Source: p. 12. Program 3 is not mentioned in the notes; it is shown here because
+it illustrates exactly this formula (as in Trefethen, Chapter 2).
+:::
+
+## Program 3: band-limited interpolation {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p03_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p03_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p03.m >}}
+```
+:::
+
+::: {.notes}
+The plotting grid xx is offset by h/20 from the grid points, so the 0/0 of the
+sinc formula at x = x_m never occurs. The Python versions label the panels and
+the x-axis.
+:::
+
+## Output 3
+
+::: {.fig-fill style="width: 50%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p03_np.py >}}
+```
+:::
+
+The interpolant of the delta function is $S_h$ itself. For the square wave it
+[overshoots and oscillates]{.red} near the jumps (Gibbs phenomenon); for the
+smoother hat function it is much better: the smoother $v$, the better $p$.
+
+::: {.notes}
+Program 3 with h = 1 on [-10, 10]. The link between smoothness and accuracy is
+the subject of Trefethen's Chapter 4 (Smoothness and spectral accuracy).
+:::
+
+## Derivative of the interpolant
+
+Differentiating $p(x) = \sum_m v_m S_h(x - x_m)$ term by term (chain rule):
+$$
+w(x) = p'(x) = \sum_{m=-\infty}^{\infty} v_m\, S_h'(x - x_m)\,
+\underbrace{\frac{d(x - x_m)}{dx}}_{=\,1}
+= \sum_{m=-\infty}^{\infty} v_m\, S_h'(x - x_m).
+$$
+
+At the grid points this gives the spectral derivative:
+
+::: {.keybox .large}
+$$
+w_j = w(x_j) = p'(x_j) = \sum_{m=-\infty}^{\infty} v_m\, S_h'(x_j - x_m)
+$$
+:::
+
+::: {.notes}
+Source: p. 12. Term-by-term differentiation is justified because S_h' is bounded
+and sum |v_m| < infinity, so the differentiated series converges uniformly.
+:::
+
+## The differentiation matrix
+
+We may read the last formula as a matrix-vector product:
+$$
+\mathbf{w} = D\,\mathbf{v}
+\iff w_j = \sum_{m=-\infty}^{\infty} D_{jm}\, v_m
+\qquad\Longrightarrow\qquad
+{\color{#c62a3d} D_{jm} = S_h'(x_j - x_m)}.
+$$
+
+[Examples:]{.blue}
+$$
+\begin{aligned}
+D_{j0} &= S_h'(x_j) && \text{is the column } m = 0,\\
+D_{j1} &= S_h'(x_j - x_1) && \text{is the column } m = 1,\\
+D_{j,-1} &= S_h'(x_j - x_{-1}) && \text{is the column } m = -1, \text{ and so on.}
+\end{aligned}
+$$
+
+::: {.keybox}
+As $x_j - x_m = (j - m)h$, $\,D_{jm} = S_h'\big((j - m)h\big)$ depends only on
+$j - m$: $D$ is a bi-infinite [Toeplitz matrix]{.red}, each column being column
+$0$ shifted by $m$ places.
+:::
+
+::: {.notes}
+Source: p. 13. The notes write w_j = D_jm v_m with the summation convention; the
+sum is written out here.
+:::
+
+## Computing $S_h'(x_j)$ {.dense}
+
+$$
+S_h'(x) = \frac{d}{dx}\left[\frac{\sin(\pi x/h)}{\pi x/h}\right]
+= \frac{\cos(\pi x/h)\,\pi/h}{\pi x/h} - \frac{\sin(\pi x/h)}{\pi x^2/h}
+= \frac{\pi x\cos(\pi x/h) - h\sin(\pi x/h)}{\pi x^2}.
+$$
+
+[$j \ne 0$:]{.blue} at $x_j = jh$ we have $\cos(\pi j) = (-1)^j$ and $\sin(\pi j) = 0$, so
+$$
+S_h'(x_j) = \frac{\pi jh\cos(\pi j) - h\sin(\pi j)}{\pi j^2h^2}
+= \frac{(-1)^j}{jh} - 0 = \frac{(-1)^j}{jh}.
+$$
+
+[$j = 0$:]{.blue} by L'Hôpital's rule,
+$$
+S_h'(0) = \lim_{x\to0}\frac{\pi x\cos(\pi x/h) - h\sin(\pi x/h)}{\pi x^2}
+= \lim_{x\to0}\frac{-(\pi^2 x/h)\sin(\pi x/h)}{2\pi x}
+= \lim_{x\to0}\left(-\frac{\pi}{2h}\sin\frac{\pi x}{h}\right) = 0.
+$$
+(Quicker: $S_h$ is even, so $S_h'(0) = 0$.) The result is collected on the next slide.
+
+::: {.notes}
+Source: pp. 13-14. Added the intermediate L'Hopital step (the derivative of the
+numerator is pi cos - (pi^2 x/h) sin - pi cos = -(pi^2 x/h) sin(pi x/h), that of
+the denominator 2 pi x) and the symmetry argument. At the foot of p. 13 the
+denominator of (-1)^j/(jh) is cut off by the page edge (it looks like "ih");
+p. 14 confirms jh.
+:::
+
+## The matrix $D$
+
+:::: {.columns}
+::: {.column width="55%"}
+$$
+D = \frac{1}{h}
+\begin{bmatrix}
+\vdots & \vdots & \vdots & \vdots & \vdots\\
+0 & 1 & {\color{#c62a3d}-1/2} & 1/3 & -1/4\\
+-1 & 0 & {\color{#c62a3d}1} & -1/2 & 1/3\\
+1/2 & -1 & {\color{#c62a3d}0} & 1 & -1/2\\
+-1/3 & 1/2 & {\color{#c62a3d}-1} & 0 & 1\\
+1/4 & -1/3 & {\color{#c62a3d}1/2} & -1 & 0\\
+\vdots & \vdots & \vdots & \vdots & \vdots
+\end{bmatrix}
+$$
+:::
+
+::: {.column width="45%"}
+::: {.keybox}
+Column $m = 0$ (red):
+$$
+\begin{aligned}
+D_{00} &= S_h'(0) = 0,\\
+D_{j0} &= S_h'(x_j) = \frac{(-1)^j}{jh}, \quad j \ne 0.
+\end{aligned}
+$$
+:::
+
+- [Toeplitz]{.red}: constant along each diagonal.
+- [Skew-symmetric]{.red}: $D_{mj} = -D_{jm}$.
+- The entries decay only like $1/|j - m|$: $D$ is [dense]{.red}, with
+  [infinite bandwidth]{.red}.
+:::
+::::
+
+::: {.notes}
+Source: p. 15. The notes show only the column m = 0; a 5 x 5 window of the
+bi-infinite matrix (rows and columns -2, ..., 2) is written out, and the
+properties are added. The infinite bandwidth is what Chapter 1 anticipated.
+:::
+
+## The limit of finite differences {.dense}
+
+Row $j$ of $\mathbf{w} = D\mathbf{v}$ reads
+$\; w_j = \dfrac{1}{h}\displaystyle\sum_{m=1}^{\infty} a_m\,(v_{j+m} - v_{j-m})$
+with $a_m = \dfrac{(-1)^{m+1}}{m}$. Central finite differences have the same form,
+with finitely many weights:
+
+$$
+\begin{array}{c|ccccc}
+\text{order} & a_1 & a_2 & a_3 & a_4 & \cdots\\ \hline
+2 & 1/2 & & & & \\
+4 & 2/3 & -1/12 & & & \\
+6 & 3/4 & -3/20 & 1/60 & & \\
+8 & 4/5 & -1/5 & 4/105 & -1/280 & \\ \hline
+\text{spectral} & 1 & -1/2 & 1/3 & -1/4 & \cdots
+\end{array}
+$$
+
+::: {.keybox}
+As the order increases, the finite-difference weights converge to those of $D$:
+spectral differentiation is the [infinite-order limit]{.red} of finite differences
+anticipated in Chapter 1.
+:::
+
+::: {.notes}
+Source: added for the slides (connects to Chapter 1, "Towards spectral methods").
+The orders 2 and 4 are the formulas of Chapter 1. In general the weight a_m of
+the order-2r scheme is (-1)^{m+1}/m * (r!)^2/((r-m)!(r+m)!), which tends to
+(-1)^{m+1}/m as r -> infinity. Row j of D: D_{j,j+m} = S_h'(-mh) = (-1)^{m+1}/(mh).
+:::
+
+## Higher derivatives
+
+To find higher-order spectral derivatives, we differentiate $p(x)$ several times.
+The second derivative needs $S_h''(x_j)$:
+
+:::: {.columns}
+::: {.column width="45%"}
+::: {.keybox}
+$$
+S_h''(x_j) = \begin{cases} -\dfrac{\pi^2}{3h^2}, & j = 0,\\[10pt]
+\dfrac{2\,(-1)^{j+1}}{j^2h^2}, & j \ne 0. \end{cases}
+$$
+:::
+:::
+
+::: {.column width="55%"}
+::: {.sidebox}
+[Derivation]{.boxtitle}
+$j = 0$: with $t = \pi x/h$, $\;\frac{\sin t}{t} = 1 - \frac{t^2}{6} + O(t^4)$, so
+$S_h(x) = 1 - \frac{\pi^2x^2}{6h^2} + O(x^4)$ and $S_h''(0) = -\frac{\pi^2}{3h^2}$.
+
+$j \ne 0$: differentiate
+$S_h'(x) = \frac{\cos(\pi x/h)}{x} - \frac{h\sin(\pi x/h)}{\pi x^2}$ once more:
+$$
+S_h''(x) = -\frac{\pi\sin(\pi x/h)}{hx} - \frac{2\cos(\pi x/h)}{x^2}
++ \frac{2h\sin(\pi x/h)}{\pi x^3},
+$$
+and set $x = jh$ ($\sin(\pi j) = 0$, $\cos(\pi j) = (-1)^j$).
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 15. The notes state S_h''(x_j) without derivation; the derivation box
+is added.
+:::
+
+## The second-derivative matrix $D^2$ {.dense}
+
+$$
+D^2 = \frac{2}{h^2}
+\begin{bmatrix}
+\vdots & \vdots & \vdots & \vdots & \vdots\\
+-\pi^2/6 & 1 & {\color{#c62a3d}-1/4} & 1/9 & -1/16\\
+1 & -\pi^2/6 & {\color{#c62a3d}1} & -1/4 & 1/9\\
+-1/4 & 1 & {\color{#c62a3d}-\pi^2/6} & 1 & -1/4\\
+1/9 & -1/4 & {\color{#c62a3d}1} & -\pi^2/6 & 1\\
+-1/16 & 1/9 & {\color{#c62a3d}-1/4} & 1 & -\pi^2/6\\
+\vdots & \vdots & \vdots & \vdots & \vdots
+\end{bmatrix}
+$$
+
+Entries $(D^2)_{jm} = S_h''(x_j - x_m)$: again [Toeplitz]{.red}, now
+[symmetric]{.red}. Each differentiation multiplies $\hat v$ by $ik$ (option 2), so
+this matrix is indeed the square of $D$. Check on the diagonal:
+
+::: {.sidebox}
+$$
+(D^2)_{jj} = \sum_{m \ne j} D_{jm} D_{mj} = -\sum_{m \ne j} \frac{1}{(j-m)^2h^2}
+= -\frac{2}{h^2}\sum_{n=1}^{\infty}\frac{1}{n^2} = -\frac{2}{h^2}\cdot\frac{\pi^2}{6}
+= -\frac{\pi^2}{3h^2}.
+$$
+:::
+
+::: {.notes}
+Source: p. 15. Corrected: the column in the notes reads (..., -1/4, 1, -pi^2/6,
+1, 1/4, ...); the last entry must be -1/4, because S_h'' is even (j = 2 gives
+2(-1)^3/(4h^2) = (2/h^2)(-1/4)). The full 5 x 5 window, the symmetry and the
+check that this matrix really is the square of D (using sum 1/m^2 = pi^2/6) are
+added.
+:::
+
+## Summary
+
+::: {.keybox}
+- On the grid $h\mathbb{Z}$, wavenumbers that differ by a multiple of $2\pi/h$ are
+  [aliases]{.red}; only $k \in [-\pi/h, \pi/h]$ matters.
+- The [semidiscrete Fourier transform]{.red} $\hat v(k) = h\sum_j e^{-ikx_j}v_j$ and
+  its inverse define the [band-limited interpolant]{.red}
+  $p(x) = \sum_m v_m S_h(x - x_m)$, a sum of translated sinc functions.
+- Spectral differentiation, $w_j = p'(x_j)$, is multiplication by $ik$ in Fourier
+  space; its matrix $D_{jm} = S_h'(x_j - x_m)$ is Toeplitz, skew-symmetric and dense.
+- $D$ is the infinite-order limit of central finite differences.
+:::
+
+**Next (Chapter 3):** periodic grids, the DFT and the FFT. On $N$ periodic grid
+points the sinc becomes a periodic sinc, and $D$ becomes the $N \times N$
+circulant matrix used in Program 2.
+
+::: {.notes}
+Summary added for the slides.
+:::

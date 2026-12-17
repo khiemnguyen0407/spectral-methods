@@ -1,0 +1,55 @@
+% spectral-methods/slides/beamer-header.tex
+% Look of the PDF (Beamer) version of the decks. Colours match spectral.css:
+% blue for headings, red for emphasis and key statements.
+
+\definecolor{smblue}{HTML}{3A32A6}
+\definecolor{smred}{HTML}{C62A3D}
+\definecolor{smink}{HTML}{222222}
+\definecolor{smbluebg}{HTML}{F3F2FC}
+\definecolor{smredbg}{HTML}{FDF4F5}
+\definecolor{smgrey}{HTML}{777777}
+
+% ---- fonts: sans text, proper serif maths ---------------------------------
+\usefonttheme[onlymath]{serif}
+\usepackage{amsmath,amssymb,mathtools,cancel}
+
+% ---- colours and templates -------------------------------------------------
+\setbeamercolor{normal text}{fg=smink}
+\setbeamercolor{structure}{fg=smblue}
+\setbeamercolor{frametitle}{fg=smblue}
+\setbeamercolor{title}{fg=smred}
+\setbeamercolor{subtitle}{fg=smblue}
+\setbeamercolor{alerted text}{fg=smred}
+\setbeamercolor{block title}{fg=smblue}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.35em}%
+  \insertframetitle\par
+  \vspace*{-0.3em}{\color{smblue}\rule{\linewidth}{0.8pt}}%
+}
+\setbeamertemplate{frametitle continuation}{\,(\insertcontinuationcount)}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox to \paperwidth{%
+    \hspace*{1em}{\color{smgrey}\tiny Spectral Methods for Differential Equations and Applications in Mechanics}%
+    \hfill{\color{smblue}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace*{1em}}%
+  \vspace*{0.6em}}
+
+% ---- boxes produced by spectral.lua from ::: {.keybox} / ::: {.sidebox} ------
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\newcommand{\smboxtitlecolor}{smblue}
+\newtcolorbox{keybox}{enhanced, breakable, colback=smredbg, colframe=smred,
+  boxrule=0.8pt, leftrule=3pt, arc=2pt, left=6pt, right=6pt, top=3pt, bottom=3pt,
+  before upper={\renewcommand{\smboxtitlecolor}{smred}}}
+\newtcolorbox{sidebox}{enhanced, breakable, colback=smbluebg, frame hidden,
+  borderline west={2pt}{0pt}{smblue}, sharp corners, left=6pt, right=6pt,
+  top=3pt, bottom=3pt, fontupper=\small}
+\newcommand{\smboxtitle}[1]{{\bfseries\color{\smboxtitlecolor}#1}\par\smallskip}
+
+
+% ---- code: a little smaller than the text ----------------------------------
+\usepackage{fvextra}
+\fvset{fontsize=\footnotesize}

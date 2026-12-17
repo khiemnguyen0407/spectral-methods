@@ -2,6 +2,8 @@
 %   u_{xx} + 4 u_{x} + \exp(x) u = sin(8x).
 
 
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 close all;
 scrsz = get(groot,'ScreenSize');
 figure('position', [0.1*scrsz(3), 0.08*scrsz(4), 0.8*scrsz(3), 0.80*scrsz(4)]); 

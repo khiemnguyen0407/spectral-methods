@@ -1,0 +1,963 @@
+---
+title: "Periodic Grids: The DFT and FFT"
+subtitle: "Chapter 3"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From Chapter 2 to Chapter 3
+
+In Chapter 2 the grid $h\mathbb{Z}$ was [infinite]{.red}: the semidiscrete Fourier
+transform gave the band-limited interpolant, a sum of sinc functions, and its
+derivative gave a differentiation matrix of infinite size.
+
+. . .
+
+A computer stores only finitely many values. On a [periodic grid]{.red} of $N$
+points:
+
+1. the Fourier transform becomes the [discrete Fourier transform]{.red} (DFT);
+2. the sinc function becomes the [periodic sinc function]{.red} $S_N$;
+3. differentiating the interpolant gives the $N \times N$ circulant matrix used in
+   Program 2 (Chapter 1);
+4. the [fast Fourier transform]{.red} (FFT) applies it in $O(N \log N)$ instead of
+   $O(N^2)$ operations.
+
+We finish with a first PDE: a wave equation with a variable coefficient.
+
+::: {.notes}
+Overview added for the slides. It links the chapter to Chapter 2 (semidiscrete
+Fourier transform, sinc interpolation) and to Chapter 1, where the entries of the
+spectral matrix in Program 2 were quoted without proof.
+:::
+
+## Standing assumptions
+
+Throughout this chapter:
+
+1. The grid lies in the interval $[0, 2\pi]$: $\; x_j = jh$, $\; j = 1, \dots, N$.
+2. The grid is [periodic]{.red}: the data $v_j = v(x_j)$ are values of a
+   $2\pi$-periodic function $v$.
+3. The number of grid points is [even]{.red}, e.g. $N = 16, 32, 128, \dots$
+4. The grid spacing is $\; {\color{#c62a3d} h = 2\pi/N}$, $\;$ so that
+   $\; \pi/h = N/2$.
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include figures/chap_03/grid.py >}}
+```
+:::
+
+Since $v(0) = v(2\pi)$, the point $x = 0$ adds no information: we store
+$v_1, \dots, v_N$ only.
+
+::: {.notes}
+Source: p. 1. The sketch is redrawn (figures/chap_03/grid.py, N = 12); the
+remark that x = 0 and x_N = 2 pi carry the same value explains why the stored
+data start at x_1.
+:::
+
+## Physical space and Fourier space
+
+The Fourier transform on the $N$-point grid:
+
+::: {.keybox}
+$$
+\begin{array}{llll}
+\text{Physical space:} & \text{discrete,} & \text{bounded:} &
+  x \in \{h, 2h, \dots, 2\pi - h, 2\pi\}\\[4pt]
+\text{Fourier space:} & \text{bounded,} & \text{discrete:} &
+  k \in \{-\tfrac N2 + 1, \dots, \tfrac N2\}
+\end{array}
+$$
+:::
+
+[Discrete]{.red} in $x$ $\;\Longleftrightarrow\;$ [bounded]{.red} in $k$; $\quad$
+[bounded]{.red} (periodic) in $x$ $\;\Longleftrightarrow\;$ [discrete]{.red} in $k$.
+
+::: {.sidebox}
+[The three Fourier transforms of the course]{.boxtitle}
+$$
+\begin{array}{lll}
+\text{Fourier transform:} & x \in \mathbb{R} & k \in \mathbb{R}\\
+\text{semidiscrete transform (Ch. 2):} & x \in h\mathbb{Z} &
+  k \in [-\pi/h, \pi/h]\\
+\text{discrete transform (Ch. 3):} & x \in \{h, 2h, \dots, 2\pi\} &
+  k \in \{-\tfrac N2 + 1, \dots, \tfrac N2\}
+\end{array}
+$$
+:::
+
+::: {.notes}
+Source: p. 2 (the red box). The comparison with the continuous and the
+semidiscrete transforms is added; it places the DFT in the sequence of the course.
+:::
+
+## Why the wavenumbers are discrete and bounded {.dense}
+
+:::: {.columns}
+::: {.column width="58%"}
+[(i) Discrete.]{.blue} Waves such as $\cos kx$ and $\sin kx$, or equivalently
+$e^{ikx} = \cos kx + i \sin kx$, must be $2\pi$-periodic in physical space, and
+[only integer wavenumbers]{.red} $k$ give period $2\pi$.
+
+[(ii) Bounded.]{.blue} At the grid points,
+$$
+e^{i(k + N)x_j} = e^{ikx_j}\, e^{iNjh} = e^{ikx_j}\, e^{2\pi i j} = e^{ikx_j},
+$$
+so wavenumbers that differ by a multiple of $2\pi/h = N$ are
+[indistinguishable]{.red} on the grid. It is enough to consider
+$k \in [-\pi/h, \pi/h] = [-\tfrac N2, \tfrac N2]$.
+
+[(iii)]{.blue} The two ends are aliases too:
+$e^{-iNx_j/2} = e^{iNx_j/2} = (-1)^j$. Keeping only $k = N/2$ leaves
+[$N$ wavenumbers for $N$ data values]{.red}.
+:::
+
+::: {.column width="42%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_03/aliasing.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 2.
+Corrected: the notes write exp(ikx) = sin(kx) + i cos(kx); the correct identity
+is exp(ikx) = cos(kx) + i sin(kx).
+Corrected: the notes say that wavenumbers differing by an integer multiple of
+2 pi/h are "distinguishable" on the grid; they are INdistinguishable.
+The one-line aliasing computation, point (iii) (which explains the asymmetric
+range -N/2+1, ..., N/2) and the figure (figures/chap_03/aliasing.py) are added.
+:::
+
+## The discrete Fourier transform
+
+::: {.keybox}
+[Discrete Fourier transform (DFT)]{.boxtitle}
+$$
+\hat v_k = h \sum_{j=1}^{N} e^{-ikx_j}\, v_j, \qquad
+k = -\tfrac N2 + 1, \dots, \tfrac N2
+\qquad {\color{#c62a3d}(\star)_1}
+$$
+
+[Inverse discrete Fourier transform]{.boxtitle}
+$$
+v_j = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx_j}\, \hat v_k, \qquad
+j = 1, \dots, N
+\qquad {\color{#c62a3d}(\star)_2}
+$$
+:::
+
+Compared with Chapter 2, the sum over $j \in \mathbb{Z}$ is restricted to one
+period, and the integral over $k \in [-\pi/h, \pi/h]$ becomes a sum over the $N$
+admissible wavenumbers.
+
+::: {.notes}
+Source: p. 3.
+:::
+
+## Exercise: the inverse DFT inverts the DFT {.dense}
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+Given the grid points $\{x_j\}_{j=1}^N$ and the data $\{v_j\}_{j=1}^N$, compute
+$\hat v_k$ by $(\star)_1$. Prove that $(\star)_2$ recovers the values $v_j$ from
+$\{\hat v_k\}_{k=-N/2+1}^{N/2}$, that is,
+$$
+v_j = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx_j}
+\Big\{ h \sum_{m=1}^{N} e^{-ikx_m}\, v_m \Big\}.
+$$
+:::
+
+::: {.sidebox}
+[Hint]{.boxtitle}
+Exchange the two sums. Since $x_j - x_m = (j - m)h$ and $h/(2\pi) = 1/N$,
+everything reduces to the geometric sum
+$$
+\frac{1}{N} \sum_{k=-N/2+1}^{N/2} e^{2\pi i k (j - m)/N}
+= \begin{cases} 1, & j \equiv m \pmod N,\\ 0, & \text{otherwise.} \end{cases}
+$$
+:::
+
+::: {.notes}
+Source: p. 3.
+Corrected: in the notes the outer sum starts at k = -N/2; it must start at
+k = -N/2 + 1, as in the inverse DFT.
+The hint is added.
+:::
+
+## The band-limited interpolant {.dense}
+
+We need a [band-limited interpolant]{.red} of $v$. We obtain it by evaluating the
+inverse DFT for [all $x$]{.red}, rather than only at the grid points $x_j$:
+$$
+p(x) = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx}\, \hat v_k, \qquad
+x \in [0, 2\pi].
+$$
+By $(\star)_2$, $p(x_j) = v_j$. Differentiating term by term, and keeping the term
+$k = N/2$ apart:
+$$
+p'(x) = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2-1} ik\, e^{ikx}\, \hat v_k +
+\frac{1}{2\pi}\,
+\underbrace{i\tfrac N2\, e^{iNx/2}}_{\frac{d}{dx}\left(e^{iNx/2}\right)}\,
+\hat v_{N/2}.
+$$
+
+::: {.keybox}
+[Trouble]{.boxtitle}
+On the grid, $e^{iNx/2}$ is the real [sawtooth wave]{.red} $(-1)^j$. Its
+derivative should be zero at the grid points, not a complex number.
+:::
+
+::: {.notes}
+Source: p. 4. The interpolation property p(x_j) = v_j is stated explicitly.
+:::
+
+## Trouble with the highest wavenumber {.dense}
+
+:::: {.columns}
+::: {.column width="60%"}
+::: {.sidebox}
+[At the grid points $x_j = jh$ (use $\tfrac N2 h = \pi$)]{.boxtitle}
+$$
+\begin{aligned}
+e^{iNx_j/2} &= \cos(j\pi) + i\,\underbrace{\sin(j\pi)}_{0} = (-1)^j,\\
+\frac{d}{dx}\, e^{iNx/2}\Big|_{x = x_j}
+&= \tfrac N2 \big[-\underbrace{\sin(j\pi)}_{0} +
+i\,\underbrace{\cos(j\pi)}_{(-1)^j}\big] = i\tfrac N2 (-1)^j.
+\end{aligned}
+$$
+:::
+
+The natural interpolant $\cos(\tfrac N2 x)$ of the real data $(-1)^j$ has
+[zero slope]{.red} at the grid points. The imaginary part
+$\sin(\tfrac N2 x)$ of $e^{iNx/2}$ vanishes there, [but not its slope]{.red}.
+:::
+
+::: {.column width="40%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_03/sawtooth.py >}}
+```
+:::
+:::
+::::
+
+::: {.keybox}
+[Problem:]{.red} the interpolant $p$ treats the highest wavenumber
+[asymmetrically]{.red}. It contains $k = N/2$, but not its alias $k = -N/2$.
+:::
+
+::: {.notes}
+Source: pp. 4-5. The figure (figures/chap_03/sawtooth.py, N = 8) is added:
+cos(Nx/2) passes through the sawtooth with zero slope, while sin(Nx/2) vanishes
+at the grid points but has slope +-N/2 there; this is the spurious term
+i(N/2)(-1)^j.
+:::
+
+## Remedy: treat $k = \pm N/2$ symmetrically {.dense}
+
+- Define $\; \hat v_{-N/2} = \hat v_{N/2}$.
+- Modify the inverse DFT:
+$$
+v_j = \frac{1}{2\pi} \sum_{k=-N/2}^{N/2}{}' \, e^{ikx_j}\, \hat v_k
+\qquad {\color{#c62a3d}(\star)_3}
+$$
+  where the prime indicates that the terms $k = \pm N/2$ are multiplied by
+  $\tfrac12$:
+$$
+v_j = \frac{1}{2\pi} \Big\{ \sum_{k=-N/2+1}^{N/2-1} e^{ikx_j}\, \hat v_k +
+\frac12 \Big[ e^{iNx_j/2}\, \hat v_{N/2} + e^{-iNx_j/2}\, \hat v_{-N/2} \Big]
+\Big\}.
+$$
+
+. . .
+
+On the grid, $e^{\pm iNx_j/2} = (-1)^j$, so the bracket equals
+$e^{iNx_j/2}\, \hat v_{N/2}$: $\;(\star)_3$ gives the [same values]{.red} as
+$(\star)_2$.
+
+::: {.notes}
+Source: p. 6. The one-line argument that (star)_3 agrees with (star)_2 at the grid
+points is added; it is the analytic half of the exercise on the next slide.
+:::
+
+## The band-limited interpolant (modified) {.dense}
+
+::: {.keybox}
+$$
+p(x) = \frac{1}{2\pi} \sum_{k=-N/2}^{N/2}{}' \, e^{ikx}\, \hat v_k,
+\qquad x \in [0, 2\pi]
+$$
+:::
+
+- The two half terms combine into $\frac{1}{2\pi}\, \hat v_{N/2} \cos(\tfrac N2 x)$:
+  the highest mode is now the real cosine, with zero slope at the grid points.
+- The modification changes nothing on the grid; it is needed [only to define the
+  interpolant]{.red} between the grid points.
+- [From now on, "band-limited interpolant" means this modified
+  interpolant.]{.red}
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+Confirm that $(\star)_3$ is indeed the inverse DFT, both analytically (previous
+slide) and by experiment, e.g. with Mathematica or Python.
+:::
+
+::: {.notes}
+Source: pp. 6-7.
+Corrected: the notes give x in [-pi/h, pi/h] for the interpolant; p is defined
+for x in [0, 2 pi] (indeed for every real x, 2 pi-periodic). The interval
+[-pi/h, pi/h] = [-N/2, N/2] is the range of the wavenumbers k.
+The combination of the half terms into a cosine is added.
+:::
+
+## The periodic sinc function {.dense}
+
+:::: {.columns}
+::: {.column width="55%"}
+The [periodic Kronecker delta]{.red} is
+$$
+\delta^0_j = \begin{cases} 1, & j \equiv 0 \pmod N,\\
+0, & j \not\equiv 0 \pmod N. \end{cases}
+$$
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+Prove that the band-limited interpolant of $\delta^0$ is
+$$
+S_N(x) = \frac{\sin(\pi x/h)}{(2\pi/h)\tan(x/2)}.
+$$
+:::
+
+::: {.sidebox}
+[Hint]{.boxtitle}
+$\hat\delta^0_k = h$ for every $k$. Sum the geometric series
+$\sum_{|k| < N/2} e^{ikx} = \sin(\tfrac{N-1}{2}x)/\sin(\tfrac x2)$ and add the
+half terms $\tfrac{h}{2\pi}\cos(\tfrac N2 x)$.
+:::
+:::
+
+::: {.column width="45%"}
+::: {.fig-fill pdf-height="0.6"}
+```{python}
+{{< include figures/chap_03/periodic_sinc.py >}}
+```
+:::
+Near $x = 0$, $(2\pi/h)\tan(x/2) \approx \pi x/h$: $\;S_N$ looks like the sinc
+function $S_h$ of Chapter 2, but it is $2\pi$-periodic.
+:::
+::::
+
+::: {.notes}
+Source: p. 7. The hint, the figure (figures/chap_03/periodic_sinc.py, N = 16) and
+the comparison with S_h are added. Checked: the hint gives
+S_N(x) = (h/2 pi) sin(Nx/2) cot(x/2), and N/2 = pi/h.
+:::
+
+## Interpolating arbitrary data {.dense}
+
+- Every grid function is a combination of [shifted deltas]{.red}
+  $\delta^m_j = \delta^0_{j-m}$:
+$$
+v_j = \sum_{m=1}^{N} v_m\, \delta^m_j
+\quad \Longleftrightarrow \quad
+v = \sum_{m=1}^{N} v_m\, \delta^m.
+$$
+- The DFT and the inverse DFT are [linear]{.red}, so the interpolant of $v$ is the
+  same combination of the interpolants of the $\delta^m$.
+- The interpolant of $\delta^m$ is the shifted periodic sinc $S_N(x - x_m)$
+  (indeed $\hat\delta^m_k = h\, e^{-ikx_m}$). Hence
+
+::: {.keybox}
+$$
+p(x) = \sum_{m=1}^{N} v_m\, S_N(x - x_m), \qquad
+S_N(x - x_m) = \frac{\sin[\pi (x - x_m)/h]}{(2\pi/h)\tan[(x - x_m)/2]}.
+$$
+:::
+
+::: {.notes}
+Source: p. 8. The reason why the interpolant of delta^m is the shifted function
+S_N(x - x_m) is added: its DFT is h exp(-ik x_m), so its interpolant is
+(h/2 pi) sum' exp(ik(x - x_m)) = S_N(x - x_m).
+:::
+
+## The spectral differentiation matrix
+
+The numerical spectral derivative is the derivative of the interpolant at the grid
+points:
+$$
+w_j = p'(x_j) = \sum_{m=1}^{N} v_m\, S_N'(x_j - x_m)
+= \sum_{m=1}^{N} D_{jm}\, v_m .
+$$
+
+::: {.keybox}
+Matrix form: $\quad \mathbf{w} = D\, \mathbf{v}, \qquad
+D_{jm} = S_N'(x_j - x_m)$ $\quad$ ([differentiation matrix]{.red}).
+:::
+
+$D_{jm}$ depends only on $(j - m) \bmod N$: $\;D$ is [Toeplitz and circulant]{.red}
+(Chapter 1), and its first column is $S_N'(x_j)$, $j = 0, \dots, N - 1$.
+
+[Task:]{.red} compute the derivative of $S_N$ at the grid points.
+
+::: {.notes}
+Source: pp. 8-9. The circulant structure is pointed out because it is what makes
+the FFT applicable later.
+:::
+
+## Derivatives of $S_N$ at the grid points {.dense}
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+Verify the following results (congruences modulo $N$):
+$$
+S_N'(x_j) = \begin{cases} 0, & j \equiv 0,\\[2pt]
+\tfrac12 (-1)^j \cot(\tfrac{jh}{2}), & j \not\equiv 0,
+\end{cases}
+\qquad
+S_N''(x_j) = \begin{cases} -\dfrac{\pi^2}{3h^2} - \dfrac16, & j \equiv 0,\\[8pt]
+-\dfrac{(-1)^j}{2\sin^2(jh/2)}, & j \not\equiv 0.
+\end{cases}
+$$
+:::
+
+::: {.sidebox}
+[Hint]{.boxtitle}
+Write $S_N(x) = \frac{h}{2\pi}\sin(\tfrac N2 x)\cot(\tfrac x2)$. For
+$j \not\equiv 0$: $\sin(\tfrac N2 x_j) = 0$, $\cos(\tfrac N2 x_j) = (-1)^j$ and
+$Nh = 2\pi$. For $j \equiv 0$: $S_N$ is even, and
+$S_N''(0) = -\frac{h}{2\pi}\sum_k{}' \, k^2 = -\frac{N^2 + 2}{12}$.
+:::
+
+::: {.notes}
+Source: p. 9. All four formulas were checked (also numerically); the hint is
+added.
+:::
+
+## The matrix $D_N$
+
+$$
+D_N = \begin{bmatrix}
+0 & \tfrac12\cot\tfrac{h}{2} & -\tfrac12\cot\tfrac{2h}{2} & \cdots & -\tfrac12\cot\tfrac{h}{2}\\[3pt]
+-\tfrac12\cot\tfrac{h}{2} & 0 & \tfrac12\cot\tfrac{h}{2} & \cdots & \tfrac12\cot\tfrac{2h}{2}\\[3pt]
+\tfrac12\cot\tfrac{2h}{2} & -\tfrac12\cot\tfrac{h}{2} & 0 & \cdots & -\tfrac12\cot\tfrac{3h}{2}\\[3pt]
+-\tfrac12\cot\tfrac{3h}{2} & \tfrac12\cot\tfrac{2h}{2} & -\tfrac12\cot\tfrac{h}{2} & \ddots & \vdots\\
+\vdots & \vdots & \vdots & \ddots & \tfrac12\cot\tfrac{h}{2}\\[3pt]
+\tfrac12\cot\tfrac{h}{2} & -\tfrac12\cot\tfrac{2h}{2} & \tfrac12\cot\tfrac{3h}{2} & \cdots & 0
+\end{bmatrix}
+$$
+
+- First column: $\; c_0 = 0, \quad c_j = \tfrac12 (-1)^j \cot(\tfrac{jh}{2})$,
+  $\; j = 1, \dots, N-1$: [the column of Program 2]{.red}.
+- $D_N$ is circulant and [skew-symmetric]{.red}, because $S_N'$ is odd.
+
+::: {.notes}
+Source: p. 10. The notes show the first and the last column; the full matrix
+(rows checked against D_jm = S_N'((j - m)h)) and the two properties are added.
+:::
+
+## The matrix $D_N^{(2)}$ for the second derivative
+
+$$
+D_N^{(2)} = \begin{bmatrix}
+-\frac{\pi^2}{3h^2} - \frac16 & \tfrac12\csc^2\tfrac{h}{2} & -\tfrac12\csc^2\tfrac{2h}{2} & \cdots & \tfrac12\csc^2\tfrac{h}{2}\\[3pt]
+\tfrac12\csc^2\tfrac{h}{2} & -\frac{\pi^2}{3h^2} - \frac16 & \tfrac12\csc^2\tfrac{h}{2} & \cdots & -\tfrac12\csc^2\tfrac{2h}{2}\\[3pt]
+-\tfrac12\csc^2\tfrac{2h}{2} & \tfrac12\csc^2\tfrac{h}{2} & -\frac{\pi^2}{3h^2} - \frac16 & \ddots & \vdots\\
+\vdots & \vdots & \ddots & \ddots & \tfrac12\csc^2\tfrac{h}{2}\\[3pt]
+\tfrac12\csc^2\tfrac{h}{2} & -\tfrac12\csc^2\tfrac{2h}{2} & \cdots & \tfrac12\csc^2\tfrac{h}{2} & -\frac{\pi^2}{3h^2} - \frac16
+\end{bmatrix}
+$$
+
+$D_N^{(2)}$, with entries $S_N''(x_j - x_m)$, is circulant and
+[symmetric]{.red} ($S_N''$ is even).
+
+::: {.sidebox}
+[Remark: $D_N^{(2)} \ne D_N^2$]{.boxtitle}
+For the sawtooth $v_j = (-1)^j$ the interpolant is $\cos(\tfrac N2 x)$, so
+$D_N v = 0$ and hence $D_N^2 v = 0$, whereas $D_N^{(2)} v = -(\tfrac N2)^2 v$.
+:::
+
+::: {.notes}
+Source: p. 10. The full matrix, the symmetry and the remark are added; the remark
+anticipates the rule w_hat_{N/2} = 0 for odd derivatives. Checked numerically:
+D_N^(2) and D_N^2 differ only in the k = N/2 mode.
+:::
+
+## Program 4: periodic spectral differentiation with a matrix {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p04_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p04_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p04.m >}}
+```
+:::
+
+::: {.notes}
+Program 4 builds D_N from its first column (circulant) and compares it with the
+second-order finite-difference formula (one-sided at the two end points, as in
+p04.m; the error is measured at the interior points). The Python versions also
+draw the exact derivative on a fine grid.
+:::
+
+## Output 4
+
+::: {.fig-fill style="width: 64%" pdf-height="0.64"}
+```{python}
+{{< include ../code/python/p04_np.py >}}
+```
+:::
+
+With only $N = 24$ points, the spectral derivative of $e^{\sin x}$ is correct to
+about $10^{-12}$; the second-order formula has an error of about $4 \cdot 10^{-2}$.
+
+::: {.notes}
+Program 4: N = 24, v(x) = exp(sin(x)).
+:::
+
+## Faster: the FFT
+
+- Computing $\mathbf{w} = D\mathbf{v}$ by matrix-vector multiplication costs
+  $O(N^2)$ floating-point operations.
+- But $D$ has a special structure: it is circulant. In Fourier space it acts
+  [diagonally]{.red}, so we can transform $v$ with the DFT, multiply by $ik$ and
+  transform back with the inverse DFT.
+
+. . .
+
+::: {.keybox}
+The [fast Fourier transform]{.red} (FFT) is an algorithm that computes the DFT
+efficiently, in $O(N \log N)$ operations, by exploiting the symmetries of the sum
+in $(\star)_1$. Roughly speaking, the FFT is nothing but the DFT, computed fast.
+:::
+
+For $N = 1024$: $\; N^2 \approx 10^6$, $\;$ but $\; N\log_2 N \approx 10^4$.
+
+::: {.notes}
+Source: p. 11. The operation counts and the remark that a circulant matrix is
+diagonal in Fourier space are added.
+:::
+
+## Differentiation in Fourier space {.dense}
+
+::: {.keybox}
+[Exercise (part 1)]{.boxtitle}
+For data $\{x_j\}$, $\{v_j\}$ we can construct either interpolant
+$$
+p(x) = \frac{1}{2\pi} \sum_{k=-N/2}^{N/2}{}' \, e^{ikx}\, \hat v_k
+\qquad \text{or} \qquad
+\tilde p(x) = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx}\, \hat v_k .
+$$
+(i) Prove that differentiation multiplies each coefficient by $ik$:
+$$
+p'(x) = \frac{1}{2\pi} \sum_{k=-N/2}^{N/2}{}' \, e^{ikx}\, (ik\, \hat v_k),
+\qquad
+\tilde p'(x) = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx}\, (ik\, \hat v_k).
+$$
+:::
+
+Both interpolants take the values $v_j$ at the grid points, but they differ
+between them, and so do their derivatives.
+
+::: {.notes}
+Source: p. 12.
+Corrected: the notes state (i) as "p'(x) = ik p(x) and p~'(x) = ik p(x)". Since k
+is the summation index, the precise statement is the termwise one written here;
+the second identity concerns p~, not p.
+:::
+
+## Interpolating the derivative data {.dense}
+
+::: {.keybox}
+[Exercise (part 2)]{.boxtitle}
+(ii) According to (i), the interpolant of the derivative data of the hidden
+function $v$ can be constructed as
+$$
+q(x) = \frac{1}{2\pi} \sum_{k=-N/2}^{N/2}{}' \, e^{ikx}\, \hat w_k
+\quad \text{or} \quad
+\tilde q(x) = \frac{1}{2\pi} \sum_{k=-N/2+1}^{N/2} e^{ikx}\, \hat w_k,
+\qquad \hat w_k = ik\, \hat v_k.
+$$
+Draw some conclusions.
+:::
+
+. . .
+
+$q$ and $\tilde q$ differ only in the terms $k = \pm N/2$. In $q$ (recall
+$\hat v_{-N/2} = \hat v_{N/2}$) these two terms combine to
+$$
+\frac{1}{2}\Big[ i\tfrac N2\, e^{iNx/2} + \big(-i\tfrac N2\big) e^{-iNx/2} \Big]
+\hat v_{N/2} = -\tfrac N2 \sin(\tfrac N2 x)\, \hat v_{N/2},
+$$
+which [vanishes at every grid point]{.red}.
+
+::: {.notes}
+Source: p. 12 (part ii). The computation of the k = +-N/2 terms is added; it
+is the first of the "comments/observations" asked for in the notes.
+:::
+
+## Conclusion: the mode $k = N/2$
+
+- In $q$, the terms $k = \pm N/2$ contribute [nothing]{.red} at the grid points.
+- In $\tilde q$, the term $k = N/2$ contributes the spurious, imaginary value
+  $\frac{1}{2\pi}\, i\tfrac N2 (-1)^j\, \hat v_{N/2}$ at $x_j$, even for real data.
+
+::: {.keybox}
+At the grid points, $p'(x_j)$ is the inverse DFT $(\star)_2$ of
+$$
+\hat w_k = ik\,\hat v_k \quad \big(k = -\tfrac N2 + 1, \dots, \tfrac N2 - 1\big),
+\qquad {\color{#c62a3d} \hat w_{N/2} = 0}.
+$$
+:::
+
+The rule $\hat w_{N/2} = 0$ is thus a consequence of the symmetric treatment of
+$k = \pm N/2$, not an ad hoc fix.
+
+::: {.notes}
+Added for the slides: the conclusion drawn from the exercise on p. 12. It
+justifies the rule w_hat_{N/2} = 0 used on p. 13.
+:::
+
+## Higher derivatives: the mode $k = N/2$
+
+The same argument for the $\nu$-th derivative: the terms $k = \pm N/2$ of
+$p^{(\nu)}$ combine to
+$$
+\tfrac12\Big[\big(i\tfrac N2\big)^{\nu} e^{iNx/2} + \big(-i\tfrac N2\big)^{\nu}
+e^{-iNx/2}\Big] \hat v_{N/2}
+= \big(i\tfrac N2\big)^{\nu} \hat v_{N/2} \times
+\begin{cases} \cos(\tfrac N2 x), & \nu \text{ even},\\[2pt]
+i \sin(\tfrac N2 x), & \nu \text{ odd}. \end{cases}
+$$
+
+At $x = x_j$ this equals $(i\tfrac N2)^{\nu}(-1)^j\, \hat v_{N/2}$ for even
+$\nu$, and $0$ for odd $\nu$.
+
+::: {.keybox}
+Hence $\hat w_{N/2} = (i\tfrac N2)^{\nu}\, \hat v_{N/2}$ (the general formula)
+if $\nu$ is even, but [$\hat w_{N/2} = 0$ if $\nu$ is odd]{.red}.
+:::
+
+::: {.notes}
+Added for the slides: it explains the rule for the nu-th derivative stated on
+p. 13.
+:::
+
+## Spectral differentiation via the FFT
+
+:::: {.columns}
+::: {.column width="50%"}
+::: {.keybox}
+[(A) First derivative]{.boxtitle}
+
+1. Given $v$, compute $\hat v$.
+2. Define $\hat w_k = ik\, \hat v_k$, except $\hat w_{N/2} = 0$.
+3. Compute $w$ from $\hat w$.
+
+$\Rightarrow\;$ $w_j$ approximates $v'(x_j)$.
+:::
+:::
+
+::: {.column width="50%"}
+::: {.keybox}
+[(B) $\nu$-th derivative]{.boxtitle}
+
+1. Given $v$, compute $\hat v$.
+2. Define $\hat w_k = (ik)^{\nu}\, \hat v_k$, but $\hat w_{N/2} = 0$ if $\nu$ is odd.
+3. Compute $w$ from $\hat w$.
+
+$\Rightarrow\;$ $w_j$ approximates $v^{(\nu)}(x_j)$.
+:::
+:::
+::::
+
+[Remark.]{.blue} For odd derivatives we have to set $\hat w_{N/2} = 0$;
+equivalently, the code may set the wavenumber $N/2$ to zero. Otherwise
+$\hat w_{N/2}$ is given by the same formula as the other $\hat w_k$.
+Steps 1 and 3 are an FFT and an inverse FFT: $O(N\log N)$ operations.
+
+::: {.notes}
+Source: p. 13.
+:::
+
+## From the formulas to code
+
+In MATLAB, NumPy and PyTorch, `w = real(ifft(1i*k.*fft(v)))`, where:
+
+- `fft` returns the coefficients in the order $k = 0, 1, \dots, \tfrac N2 - 1,\,
+  \tfrac N2,\, -\tfrac N2 + 1, \dots, -1$ (on the grid $\tfrac N2 \equiv -\tfrac N2$);
+- the wavenumber vector is therefore
+  `k = [0:N/2-1, 0, -N/2+1:-1]`: the zero in position $\tfrac N2$ implements
+  [$\hat w_{N/2} = 0$]{.red};
+- `fft` and `ifft` omit the factors $h$ and $\frac{1}{2\pi}$ of $(\star)_1$,
+  $(\star)_2$ and number the grid from $x = 0$ (a phase factor $e^{-ikh}$);
+  these factors [cancel]{.red} between `fft` and `ifft`;
+- for real $v$, the imaginary part of the result is rounding error: keep the real
+  part.
+
+::: {.notes}
+Added for the slides: it connects algorithm (A) with Program 5. Precisely,
+v_hat_k = h exp(-ikh) fft(v)_k, and the inverse DFT of ik v_hat equals
+ifft(ik fft(v)).
+:::
+
+## Program 5: periodic spectral differentiation with the FFT {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p05_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p05_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p05.m >}}
+```
+:::
+
+::: {.notes}
+Program 5 repeats the spectral derivative with algorithm (A). The unused vector
+k = (-N/2+1:N/2)' of p05.m is dropped, and its wavenumber vector kk is called k.
+The Python versions also draw the exact derivatives (grey).
+:::
+
+## Output 5
+
+::: {.fig-fill style="width: 74%" pdf-height="0.62"}
+```{python}
+{{< include ../code/python/p05_np.py >}}
+```
+:::
+
+For $e^{\sin x}$ the result agrees with Program 4 to rounding error. The hat
+function has kinks, so its derivative jumps: the spectral derivative
+[oscillates]{.red} near the jumps, and the accuracy is far from spectral.
+
+::: {.notes}
+Hat function v = max(0, 1 - |x - pi|/2) and v = exp(sin(x)), N = 24. The
+FFT-based derivative of exp(sin(x)) differs from D v of Program 4 by about
+3e-14.
+:::
+
+## A first application: a variable-coefficient wave equation {.dense}
+
+:::: {.columns}
+::: {.column width="58%"}
+Consider
+$$
+\begin{cases}
+u_t + c(x)\, u_x = 0, & x \in [0, 2\pi],\; t > 0,\\[2pt]
+c(x) = \tfrac15 + \sin^2(x - 1),
+\end{cases}
+$$
+with the initial condition
+$$
+u(x, 0) = \exp\big[-100\,(x - 1)^2\big].
+$$
+Since $c > 0$, the pulse travels to the right, slowest at $x = 1$
+($c = \tfrac15$). The solution is constant along the characteristics
+$dx/dt = c(x)$: its peak value stays $1$.
+:::
+
+::: {.column width="42%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_03/wave_setup.py >}}
+```
+:::
+:::
+::::
+
+::: {.sidebox}
+[Remark.]{.blue} $u(x, 0)$ is not periodic, but it is so close to zero at the ends
+($e^{-100} \approx 4\cdot 10^{-44}$) that it can be regarded as periodic in practice.
+:::
+
+::: {.notes}
+Source: p. 14. The figure (figures/chap_03/wave_setup.py) and the remarks on the
+direction of travel and the characteristics are added; one lap of the pulse
+takes T = 2 pi / sqrt(0.2 * 1.2), about 12.8 time units.
+:::
+
+## Scheme (A): leap frog and spectral differentiation
+
+Use the centred (leap-frog) difference in time:
+$$
+\frac{v(x, t + \Delta t) - v(x, t - \Delta t)}{2\Delta t} = -c(x)\, D\, v(x, t)
+\qquad \forall x \in \{x_j\},
+$$
+where $D$ is the spectral differentiation matrix.
+
+- Solved for $v(x, t + \Delta t)$, the scheme is explicit; it needs the two
+  previous levels $t$ and $t - \Delta t$.
+- Start: $v(x, 0) = u(x, 0)$ and $v(x, -\Delta t) = u(x, -\Delta t)
+  \approx \exp[-100\,(x + \tfrac15\Delta t - 1)^2]$, because the pulse sits at
+  $x = 1$, where $c = \tfrac15$.
+- $D\,v$ is computed with the FFT, algorithm (A): $O(N \log N)$ per step.
+
+::: {.notes}
+Source: p. 14.
+Corrected: the numerator in the notes reads v(x, t + dt) - v(x, t + dt); it must
+be v(x, t + dt) - v(x, t - dt).
+The starting values are added (they come from the program). The course code
+p06.m sets vold = exp(-100(x - 0.2 dt - 1)^2), which is the solution at t = +dt;
+the Python versions use x + 0.2 dt.
+:::
+
+## Scheme (B): leap frog and finite differences
+
+$$
+\frac{v(x_j, t + \Delta t) - v(x_j, t - \Delta t)}{2\Delta t}
+= -c(x_j)\, \frac{v(x_{j+1}, t) - v(x_{j-1}, t)}{2\Delta x}
+\qquad \forall x_j \in \{\text{grid points}\}.
+$$
+
+Keep in mind the [periodic boundary condition]{.red}, so that a fair comparison
+between schemes (A) and (B) can be made: at $j = 1$ and $j = N$ the formula needs
+the ghost values
+$$
+v_0 = v_N, \qquad v_{N+1} = v_1 .
+$$
+
+::: {.fig-fill style="width: 72%"}
+```{python}
+{{< include figures/chap_03/ghost.py >}}
+```
+:::
+
+::: {.notes}
+Source: p. 15.
+Corrected: the notes label the ghost points as x_{-1} = x_N and x_{N+1} = x_0 on
+a grid x_0, ..., x_N. With this chapter's grid x_1, ..., x_N (x_N = 2 pi is the
+same point as x_0 = 0), the ghost values are v_0 = v_N and v_{N+1} = v_1, which is
+what p06.m implements. The sketch is redrawn (figures/chap_03/ghost.py).
+:::
+
+## Program 6: spectral versus finite differences {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p06_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p06_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p06.m >}}
+```
+:::
+
+::: {.notes}
+Changes with respect to p06.m: (1) the two solvers share one function solve();
+(2) the sign of the starting value vold is corrected (see Scheme (A));
+(3) all runs use dt = 1.7/N, whereas p06.m takes dt = 6/N^2 for finite differences,
+i.e. 2.2 million steps for N = 512 (minutes in Python); the finite-difference
+curves change by less than 0.02; (4) snapshots every 0.5 instead of 0.15 time
+units, and a static 2-D waterfall instead of MATLAB's waterfall; (5) the running
+times are not displayed (they depended mainly on the different time steps).
+:::
+
+## Output 6
+
+::: {.fig-fill style="width: 78%" pdf-height="0.68"}
+```{python}
+{{< include ../code/python/p06_np.py >}}
+```
+:::
+
+Finite differences show [numerical dispersion]{.red}: wave trains trail behind the
+pulse, which lags and loses height (peak $0.54$, $0.71$, $0.91$ at $t = 50$). The
+spectral solution shows no visible dispersion.
+
+::: {.notes}
+Each curve is t + 3 u(x, t); the pulse goes round the periodic domain about four
+times. "Peak" is max u(x, 50); the exact value is 1.
+:::
+
+## Why finite differences disperse
+
+Apply both derivatives to a single wave $e^{ikx}$, $\; |k| < N/2$:
+$$
+\frac{e^{ik(x+h)} - e^{ik(x-h)}}{2h} = i\,\frac{\sin(kh)}{h}\, e^{ikx}
+\qquad \text{versus} \qquad
+\text{spectral: } \; ik\, e^{ikx} \;\text{ (exact)}.
+$$
+
+. . .
+
+- With centred differences (and constant $c$), the wave $e^{ikx}$ travels with
+  speed $c\,\dfrac{\sin(kh)}{kh} < c$: short waves lag behind, and the pulse
+  breaks up into a trailing wave train.
+- Refining the grid helps only slowly: $\dfrac{\sin(kh)}{kh} = 1 - \dfrac{(kh)^2}{6} +
+  \dots$, an $O(h^2)$ error.
+- The spectral derivative is exact for every wave the grid can represent, so all
+  of them travel with the correct speed.
+
+::: {.notes}
+Added for the slides, to interpret Output 6.
+:::
+
+## Summary
+
+::: {.keybox}
+- On a periodic grid of $N$ points, Fourier space is [discrete and bounded]{.red}:
+  $k = -\tfrac N2 + 1, \dots, \tfrac N2$; the DFT $(\star)_1$ and its inverse
+  $(\star)_2$ connect the two spaces.
+- Splitting the mode $k = N/2$ symmetrically gives the band-limited interpolant;
+  for $\delta^0$ it is the [periodic sinc]{.red} $S_N$, and
+  $D_{jm} = S_N'(x_j - x_m)$ is circulant, with entries
+  $\tfrac12 (-1)^{j-m}\cot\big(\tfrac{(j-m)h}{2}\big)$ off the diagonal.
+- With the [FFT]{.red}, $\hat w_k = (ik)^{\nu}\, \hat v_k$ (and $\hat w_{N/2} = 0$
+  for odd $\nu$) gives the same derivative in $O(N\log N)$ operations.
+- For a wave equation, spectral differentiation avoids the [numerical
+  dispersion]{.red} of finite differences.
+:::
+
+**Next (Chapter 5):** polynomial interpolation and clustered grids. Non-periodic
+problems call for polynomials on Chebyshev points instead of trigonometric
+interpolation on equispaced grids.
+
+::: {.notes}
+Summary added for the slides. Trefethen's Chapter 4 (smoothness and spectral
+accuracy) has no lecture notes; it explains why Outputs 4 and 5 differ so much
+(an analytic function versus a function with kinks).
+:::

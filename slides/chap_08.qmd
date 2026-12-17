@@ -1,0 +1,969 @@
+---
+title: "Chebyshev Series and the FFT"
+subtitle: "Chapter 8"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From matrices to the FFT
+
+- **So far (Chapters 6--7):** Chebyshev spectral differentiation with the matrix
+  $D_N$, and boundary value problems solved with $D_N$ and $D_N^2$.
+- A product $D_N\mathbf v$ costs $O(N^2)$ operations. In a time-dependent problem
+  we have to differentiate at [every time step]{.red}.
+
+::: {.keybox .large}
+[The task of this chapter]{.boxtitle}
+Show how Chebyshev spectral methods can be implemented with the [FFT]{.red}, in
+$O(N\log N)$ operations. This gives a crucial speed-up for some calculations.
+:::
+
+The underlying mathematical idea is the [equivalence]{.red} of
+
+(i) Chebyshev series in $x \in [-1, 1]$,
+(ii) Fourier series in $\theta \in \mathbb{R}$,
+(iii) Laurent series in $z$ on the unit circle.
+
+::: {.notes}
+Source: p. 1. The first two bullets (the link with Chapters 6 and 7 and the
+O(N^2) cost of a matrix-vector product) are added.
+:::
+
+## Three variables: $z$, $\theta$ and $x$
+
+:::: {.columns}
+::: {.column width="60%"}
+- Let $z$ be a complex number on the [unit circle]{.red}: $|z| = 1$.
+- Let $\theta$ be the [argument]{.red} of $z$, a real number determined up to
+  multiples of $2\pi$, so that $z = e^{i\theta}$.
+- Let $x = \cos\theta = \operatorname{Re} z$; then $x \in [-1, 1]$.
+
+<br>
+
+The angle $-\theta$ gives the [conjugate]{.red} point $\bar z = e^{-i\theta}$,
+which has the same real part $x$.
+:::
+
+::: {.column width="40%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_08/unit_circle.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 1. The sketch of the notes is recreated in
+figures/chap_08/unit_circle.py.
+:::
+
+## From $z$ to $x$
+
+On the unit circle,
+$$
+z = \cos\theta + i\sin\theta, \quad \theta \in \mathbb{R}
+\qquad\Longleftrightarrow\qquad |z| = 1,
+$$
+so the complex conjugate of $z$ is its [reciprocal]{.red}:
+$$
+\bar z = \cos\theta - i\sin\theta = \frac{1}{\cos\theta + i\sin\theta} = \frac{1}{z}
+\qquad \text{(because } \cos^2\theta + \sin^2\theta = 1\text{)}.
+$$
+
+::: {.keybox}
+$$
+x = \operatorname{Re} z = \tfrac12\,(z + \bar z) = \tfrac12\left(z + z^{-1}\right)
+= \cos\theta \in [-1, 1]
+$$
+:::
+
+For each $x \in (-1, 1)$ there are [two]{.red} complex conjugate values of $z$,
+namely $e^{\pm i\theta}$ with $\theta = \arccos x \in (0, \pi)$. The endpoints
+$x = \pm 1$ correspond to the single values $z = \pm 1$.
+
+::: {.notes}
+Source: p. 3 (upper half). The notes say that there are two conjugate values of
+z for each x in [-1, 1]; at x = +-1 the two values coincide, which is now stated.
+Pages 2 and 3 of the scan are in the wrong order (the examples on p. 2 use the
+definition of T_n on p. 3); the slides follow the logical order p. 1, 3, 2.
+:::
+
+## Chebyshev polynomials
+
+:::: {.columns}
+::: {.column width="57%"}
+::: {.keybox}
+[Definition]{.boxtitle}
+The $n$th [Chebyshev polynomial]{.red} is
+$$
+T_n(x) = \operatorname{Re} z^n = \tfrac12\left(z^n + z^{-n}\right) = \cos n\theta,
+$$
+where $x = \operatorname{Re} z = \cos\theta$.
+:::
+
+::: {.sidebox}
+[Why the three expressions agree]{.boxtitle}
+With $z = \cos\theta + i\sin\theta = e^{i\theta}$,
+$$
+z^n = e^{in\theta} = \cos n\theta + i\sin n\theta,
+$$
+$$
+\Rightarrow\; \operatorname{Re} z^n = \cos n\theta
+= \tfrac12\left(e^{in\theta} + e^{-in\theta}\right) = \tfrac12\left(z^n + z^{-n}\right).
+$$
+:::
+
+It remains to show that $T_n$ is a [polynomial]{.red} in $x$.
+:::
+
+::: {.column width="43%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_08/cheb_polys.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 3 (lower half). The figure of T_0, ..., T_4
+(figures/chap_08/cheb_polys.py) is added.
+:::
+
+## Examples: $T_0, \dots, T_3$ {.dense}
+
+[Via $z$,]{.blue} using $x = \tfrac12(z + z^{-1})$,
+$(z + z^{-1})^2 = z^2 + z^{-2} + 2$ and $(z + z^{-1})^3 = z^3 + z^{-3} + 3(z + z^{-1})$:
+$$
+\begin{aligned}
+n = 0:&\quad \operatorname{Re} z^0 = 1
+&&\Rightarrow\; T_0(x) = 1,\\
+n = 1:&\quad \operatorname{Re} z = \tfrac12\left(z + z^{-1}\right)
+&&\Rightarrow\; T_1(x) = x,\\
+n = 2:&\quad \operatorname{Re} z^2 = \tfrac12\left(z^2 + z^{-2}\right)
+= \underbrace{\tfrac12\left(z + z^{-1}\right)^2}_{2\left[\frac12(z + z^{-1})\right]^2 = 2x^2}
+- \underbrace{z z^{-1}}_{1}
+&&\Rightarrow\; T_2(x) = 2x^2 - 1,\\
+n = 3:&\quad \operatorname{Re} z^3 = \tfrac12\left(z^3 + z^{-3}\right)
+= \underbrace{\tfrac12\left(z + z^{-1}\right)^3}_{4\left[\frac12(z + z^{-1})\right]^3 = 4x^3}
+- \underbrace{\tfrac32\left(z + z^{-1}\right)}_{3x}
+&&\Rightarrow\; T_3(x) = 4x^3 - 3x.
+\end{aligned}
+$$
+
+::: {.sidebox}
+[Or, with trigonometric identities in $\theta$]{.boxtitle}
+$\cos 0 = 1$, $\;\cos 2\theta = 2\cos^2\theta - 1$,
+$\;\cos 3\theta = 4\cos^3\theta - 3\cos\theta$ give again
+$T_0 = 1$, $T_1 = x$, $T_2 = 2x^2 - 1$, $T_3 = 4x^3 - 3x$.
+:::
+
+::: {.notes}
+Source: p. 2. Corrected: under the n = 3 line the notes label
+(1/2)(z + z^{-1})^3 as 4[(1/2)(z + z^{-1})]^2; the exponent must be 3, since
+(1/2)(z + z^{-1})^3 = 4[(1/2)(z + z^{-1})]^3 = 4x^3. (The final T_3 was right.)
+The two binomial expansions used are written out, and the case n = 3 is added to
+the trigonometric alternative.
+:::
+
+## The three-term recurrence
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+Prove that $\;T_{n+1}(x) = 2x\,T_n(x) - T_{n-1}(x)\;$ for $n \ge 1$.
+:::
+
+::: {.sidebox}
+[Hint]{.boxtitle}
+$\cos(n+1)\theta + \cos(n-1)\theta = 2\cos\theta\,\cos n\theta$, or, in terms of $z$,
+$\;(z + z^{-1})(z^n + z^{-n}) = (z^{n+1} + z^{-n-1}) + (z^{n-1} + z^{-n+1})$.
+:::
+
+. . .
+
+By induction, starting from $T_0 = 1$ and $T_1 = x$, we deduce:
+
+::: {.keybox}
+$T_n$ is a polynomial of degree [exactly $n$]{.red} for each $n \ge 0$, with
+leading coefficient $2^{n-1}$ for each $n \ge 1$.
+:::
+
+::: {.notes}
+Source: p. 4 (top). The hint is added. Induction step: if T_n has degree n and
+leading coefficient 2^{n-1}, and T_{n-1} has degree n - 1, then
+2x T_n - T_{n-1} has degree n + 1 and leading coefficient 2^n.
+:::
+
+## Three equivalent representations
+
+Because $T_n$ has exact degree $n$, the polynomials $T_0, \dots, T_N$ form a basis:
+every polynomial of degree $\le N$ can be written [uniquely]{.red} as a Chebyshev
+series (i). The same coefficients $a_n$ define (ii) a [Laurent polynomial]{.red}
+in $z$ and $z^{-1}$, and (iii) a $2\pi$-periodic [trigonometric polynomial]{.red}
+that is even, $P(-\theta) = P(\theta)$:
+$$
+\begin{aligned}
+&\text{(i)} && p(x) = \sum_{n=0}^{N} a_n T_n(x), && x \in [-1, 1],\\
+&\text{(ii)} && \tilde p(z) = \frac12 \sum_{n=0}^{N} a_n \left(z^n + z^{-n}\right),
+&& |z| = 1,\\
+&\text{(iii)} && P(\theta) = \sum_{n=0}^{N} a_n \cos n\theta, && \theta \in \mathbb{R}.
+\end{aligned}
+$$
+
+::: {.keybox}
+The three functions are [equivalent]{.red}:
+$\; p(x) = \tilde p(z) = P(\theta) \;$ whenever $\; x = \operatorname{Re} z = \cos\theta$.
+:::
+
+::: {.notes}
+Source: pp. 4-5 (p. 5 repeats the three formulas under "Repeat"). Corrected: in
+(ii) on p. 4 the left-hand side is written p~(x); it is p~(z). "Any degree N
+polynomial" is made precise as "every polynomial of degree <= N".
+:::
+
+## From a function $f$ to $\tilde f$ and $F$
+
+::: {.keybox}
+[Question]{.boxtitle}
+Given a function $f$ defined on $[-1, 1]$, can we form the corresponding
+(equivalent) functions $\tilde f$ and $F$?
+:::
+
+[Answer:]{.red} yes. From an arbitrary function $f(x)$, $x \in [-1, 1]$, we form
+$$
+\tilde f(z) = f\!\left(\frac{z + z^{-1}}{2}\right), \quad |z| = 1,
+\qquad\qquad
+F(\theta) = f(\cos\theta), \quad \theta \in \mathbb{R}.
+$$
+
+- $\tilde f$ is [self-reciprocal]{.red}: $\tilde f(z^{-1}) = \tilde f(z)$;
+  $\;F$ is $2\pi$-[periodic]{.red} and [even]{.red}: $F(-\theta) = F(\theta)$.
+- $f(x) = \tilde f(z) = F(\theta)$ whenever $x = \operatorname{Re} z = \cos\theta$.
+
+. . .
+
+[For spectral collocation methods we mainly deal with $p(x)$, $\tilde p(z)$ and
+$P(\theta)$ as interpolants of $f$, $\tilde f$ and $F$, respectively.]{.red}
+
+::: {.notes}
+Source: p. 5. The properties of f~ and F (self-reciprocal; even and periodic)
+are stated explicitly: they are what makes the three interpolation problems on
+the next slides equivalent.
+:::
+
+## Interpolation points
+
+:::: {.columns}
+::: {.column width="47%"}
+For $0 \le j \le N$:
+$$
+\begin{aligned}
+&\text{(a)} && \theta_j = j\pi/N,\\
+&\text{(b)} && z_j = e^{i\theta_j},\\
+&\text{(c)} && x_j = \cos\theta_j = \operatorname{Re} z_j.
+\end{aligned}
+$$
+
+- The $\theta_j$ are [equispaced]{.red}. By evenness the mirror points
+  $\theta_{2N-j} = 2\pi - \theta_j$ come for free: $2N$ equispaced points.
+- The $z_j$ and their conjugates are the $2N$th [roots of unity]{.red}.
+- The $x_j$ are the [Chebyshev points]{.red}.
+:::
+
+::: {.column width="53%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_08/cheb_points.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 6, part (i). The remarks on the 2N mirror points and the figure
+(figures/chap_08/cheb_points.py) are added.
+:::
+
+## Three equivalent interpolation problems
+
+$$
+\begin{aligned}
+&{\color{#c62a3d}P(\theta)} \text{ interpolates } F(\theta)
+\text{ (even, } 2\pi\text{-periodic) in the equispaced points } \{\theta_j\}\\
+&\qquad\Updownarrow\\
+&{\color{#c62a3d}\tilde p(z)} \text{ interpolates } \tilde f(z)
+\text{ (self-reciprocal) in the roots of unity } \{z_j\}\\
+&\qquad\Updownarrow\\
+&{\color{#c62a3d}p(x)} \text{ interpolates } f(x)
+\text{ (arbitrary) in the Chebyshev points } \{x_j\}
+\end{aligned}
+$$
+
+Indeed $P(\theta_j) = \tilde p(z_j) = p(x_j)$ and $F(\theta_j) = \tilde f(z_j) = f(x_j)$;
+in each case the $N + 1$ coefficients $a_0, \dots, a_N$ are fixed by $N + 1$ conditions.
+
+::: {.keybox}
+[Connection and task]{.boxtitle}
+The polynomial interpolant $p$ of $f$ can be differentiated by finding the
+trigonometric interpolant $P$ of $F$, [differentiating in Fourier space]{.red}, and
+transforming back to the variable $x$. $\;\Rightarrow\;$ We can use the
+[DFT/FFT]{.red}.
+:::
+
+::: {.notes}
+Source: p. 6, part (ii) and "Connection & Task". From p. 6 on, the notes call the
+two interpolants q and Q (Trefethen's letters); the slides keep p and P, as
+introduced on p. 5, so that each object has one name.
+:::
+
+## Chebyshev differentiation via the FFT: in $\theta$ {.dense}
+
+Given data $v_0, \dots, v_N$ at the Chebyshev points $x_0 = 1, \dots, x_N = -1$:
+
+1. [Extend]{.red} the data evenly to a vector $V$ of length $2N$:
+   $V_j = v_j$ ($0 \le j \le N$), $\;V_{2N-j} = v_j$ ($1 \le j \le N - 1$).
+2. Using the [FFT]{.red}, compute
+   $$
+   \hat V_k = \frac{\pi}{N} \sum_{j=1}^{2N} e^{-ik\theta_j}\, V_j,
+   \qquad k = -N + 1, \dots, N.
+   $$
+3. Define $\hat W_k = ik\,\hat V_k$, except $\hat W_N = 0$.
+4. Compute the derivative $W_j = P'(\theta_j)$ of the trigonometric interpolant
+   $P$ on the equispaced grid $\theta_j = j\pi/N$ by the [inverse FFT]{.red}:
+   $$
+   W_j = \frac{1}{2\pi} \sum_{k=-N+1}^{N} e^{ik\theta_j}\, \hat W_k,
+   \qquad j = 1, \dots, 2N.
+   $$
+
+::: {.notes}
+Source: p. 7. Steps 2-4 are the periodic spectral differentiation of Chapter 3
+on the 2N-point grid theta_j = j pi/N, i.e. the DFT with spacing h = pi/N (hence
+the factor pi/N); "W_j = P'(theta_j)" in step 4 is added.
+:::
+
+## Chebyshev differentiation via the FFT: back to $x$ {.dense}
+
+5. Since $x = \cos\theta$, the derivative of the polynomial interpolant $p$ at the
+   [interior]{.red} grid points is
+   $$
+   w_j = -\frac{W_j}{\sqrt{1 - x_j^2}}, \qquad j = 1, \dots, N - 1,
+   $$
+   with [special formulas]{.red} at the endpoints $x_0 = 1$ and $x_N = -1$:
+
+::: {.keybox}
+$$
+w_0 = \frac{1}{\pi} \sum_{n=0}^{N}{}' \, n^2\, \hat V_n,
+\qquad
+w_N = \frac{1}{\pi} \sum_{n=0}^{N}{}' \, (-1)^{n+1} n^2\, \hat V_n,
+$$
+where the prime means that the terms $n = 0$ and $n = N$ are multiplied by $\tfrac12$.
+:::
+
+Cost: two FFTs of length $2N$, i.e. $O(N\log N)$ operations instead of $O(N^2)$
+for $D_N\mathbf v$.
+
+::: {.notes}
+Source: p. 7. Corrected: the notes have the factor 1/(2 pi) in front of both
+endpoint sums, and do not define the prime. With the normalisation of step 2 the
+factor is 1/pi (derived three slides later). This is also what chebfft computes:
+w(1) = sum(ii.^2.*U(ii+1))/N + 0.5*N*U(N+1) with U = fft(V) = (N/pi) V^.
+Checked numerically against D_N. The notes write v^_n in these formulas (and on
+p. 8); it is the transform V^_n of the extended vector, as in step 2.
+:::
+
+## Why it works: the trigonometric interpolant
+
+Evaluating the inverse DFT at arbitrary $\theta$ (with the Nyquist term split
+symmetrically, as in Chapter 3) gives the trigonometric interpolant of the data:
+$$
+P(\theta) = \frac{1}{2\pi} \sum_{k=-N}^{N}{}' \, e^{ik\theta}\, \hat V_k,
+\qquad \hat V_{-N} := \hat V_N,
+$$
+where the prime halves the terms $k = \pm N$. Since $V$ is real and even
+($V_{2N-j} = V_j$), $\hat V_{-k} = \hat V_k$ is real, and
+$$
+P(\theta) = \frac{1}{2\pi}\Big[\hat V_0 + 2\sum_{k=1}^{N-1} \hat V_k \cos k\theta
++ \hat V_N \cos N\theta\Big] = \sum_{n=0}^{N} a_n \cos n\theta .
+$$
+
+::: {.keybox}
+[Chebyshev coefficients from the FFT]{.boxtitle}
+$$
+a_0 = \frac{\hat V_0}{2\pi}, \qquad
+a_n = \frac{\hat V_n}{\pi} \quad (1 \le n \le N - 1), \qquad
+a_N = \frac{\hat V_N}{2\pi}.
+$$
+:::
+
+::: {.notes}
+Source: p. 8 (top). Corrected: the notes write P(theta) = (1/2pi) sum_{k=-N+1}^{N}
+e^{ik theta} v^_k. At the grid points this is the inverse DFT, but for arbitrary
+theta the unsplit Nyquist term e^{iN theta} V^_N makes the sum complex and not
+even; the interpolant splits it into two halves (k = +-N). The formulas for a_n
+are added (checked numerically); they connect the FFT with the Chebyshev
+coefficients and give the endpoint formulas.
+:::
+
+## Steps 3--4: differentiating in $\theta$ {.dense}
+
+Differentiating $P$ term by term gives
+$$
+P'(\theta) = \frac{1}{2\pi} \sum_{k=-N}^{N}{}' \, ik\, e^{ik\theta}\, \hat V_k .
+$$
+
+The two halved Nyquist terms ($k = \pm N$) contribute
+$$
+\frac{1}{2\pi}\cdot\frac12\, iN\left(e^{iN\theta} - e^{-iN\theta}\right)\hat V_N
+= -\frac{N}{2\pi}\, \hat V_N \sin N\theta,
+$$
+which [vanishes at every grid point]{.red} $\theta_j = j\pi/N$. Hence steps 3
+and 4 give exactly $W_j = P'(\theta_j)$:
+$$
+P'(\theta_j) = \frac{1}{2\pi} \sum_{k=-N+1}^{N} e^{ik\theta_j}\, \hat W_k,
+\qquad \hat W_k = ik\,\hat V_k, \quad \hat W_N = 0.
+$$
+
+::: {.notes}
+Added: the notes state the rule W^_N = 0 without a reason; this slide gives it.
+:::
+
+## Step 5: back to $x$ by the chain rule
+
+The algebraic polynomial interpolant of the data is $p(x) = P(\theta)$ with
+$x = \cos\theta$. For $\theta \in (0, \pi)$, i.e. $-1 < x < 1$, we have
+$\sin\theta = \sqrt{1 - x^2} > 0$ and
+$$
+p'(x) = \frac{P'(\theta)}{dx/d\theta}
+= \frac{-\sum_{n=0}^{N} n\, a_n \sin n\theta}{-\sin\theta}
+= \frac{\sum_{n=0}^{N} n\, a_n \sin n\theta}{\sqrt{1 - x^2}} .
+$$
+
+- At the interior grid points $P'(\theta_j) = W_j$, so
+  $w_j = p'(x_j) = -W_j/\sqrt{1 - x_j^2}$: step 5.
+- At $x = \pm 1$ ($\theta = 0, \pi$) the quotient is of the form $0/0$: we
+  determine $p'(\pm 1)$ by [l'Hôpital's rule]{.red}.
+
+::: {.notes}
+Source: p. 8 (bottom). Corrected: in the last fraction the numerator must be
+sum n a_n sin(n theta); the notes have sin(theta). The notes call this
+derivative q'(x) = Q'(theta)/(dx/dtheta); the slides keep p and P.
+:::
+
+## Endpoint values by l'Hôpital's rule {.dense}
+
+$$
+\begin{aligned}
+p'(1) &= \lim_{\theta \to 0} \frac{\sum_{n=0}^{N} n\, a_n \sin n\theta}{\sin\theta}
+= \lim_{\theta \to 0} \frac{\sum_{n=0}^{N} n^2 a_n \cos n\theta}{\cos\theta}
+= \sum_{n=0}^{N} n^2 a_n,\\
+p'(-1) &= \lim_{\theta \to \pi} \frac{\sum_{n=0}^{N} n\, a_n \sin n\theta}{\sin\theta}
+= \lim_{\theta \to \pi} \frac{\sum_{n=0}^{N} n^2 a_n \cos n\theta}{\cos\theta}
+= \sum_{n=0}^{N} (-1)^{n+1} n^2 a_n,
+\end{aligned}
+$$
+because $\cos n\pi = (-1)^n$ and $\cos\pi = -1$. (Equivalently, $T_n'(1) = n^2$ and
+$T_n'(-1) = (-1)^{n+1} n^2$.)
+
+. . .
+
+Inserting $a_n = \hat V_n/\pi$, halved for $n = 0$ and $n = N$:
+
+::: {.keybox}
+$$
+w_0 = p'(1) = \frac{1}{\pi} \sum_{n=0}^{N}{}' \, n^2\, \hat V_n,
+\qquad
+w_N = p'(-1) = \frac{1}{\pi} \sum_{n=0}^{N}{}' \, (-1)^{n+1} n^2\, \hat V_n .
+$$
+:::
+
+::: {.notes}
+Source: p. 9 (top). The last step, from a_n to V^_n, is added: it gives the
+endpoint formulas of step 5 and shows that their factor is 1/pi (the notes'
+1/(2 pi) is a factor 2 too small).
+:::
+
+## The function chebfft {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/chebfft_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/chebfft_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/chebfft.m >}}
+```
+:::
+
+::: {.notes}
+The algorithm of p. 7, as a function. It is "simple, not optimal": the FFT of
+the even vector V could be replaced by a DCT (see the exercises).
+:::
+
+## From the formulas to the code {.dense}
+
+| Step | `chebfft` (NumPy) |
+|:----------|:------------------------------|
+| 1. even extension | `V = np.concatenate((v, v[N - 1:0:-1]))` |
+| 2. FFT | `U = np.fft.fft(V).real` |
+| 3. $ik\hat V_k$, $\hat W_N = 0$ | `k = [0, 1, ..., N-1, 0, 1-N, ..., -1]` |
+| 4. inverse FFT | `W = np.fft.ifft(1j*k*U).real` |
+| 5. interior points | `w[1:N] = -W[1:N]/np.sqrt(1 - x[1:N]**2)` |
+| 5. endpoint $x_0 = 1$ | `w[0] = np.sum(ii**2*U[ii])/N + 0.5*N*U[N]` |
+
+::: {.sidebox}
+[Scaling]{.boxtitle}
+`fft` omits the factor $\pi/N$, so $U_k = \frac{N}{\pi}\hat V_k$; `ifft` includes
+$\frac{1}{2N}$, and $\frac{N}{\pi}\cdot\frac{1}{2N} = \frac{1}{2\pi}$ as in step 4.
+At the endpoint,
+$\frac{1}{\pi}\sum{}' n^2\hat V_n = \frac{1}{N}\big[\sum_{n=1}^{N-1} n^2 U_n
++ \frac12 N^2 U_N\big]$. Since $V$ is real and even, $\hat V$ is real:
+`.real` only discards rounding errors.
+:::
+
+::: {.notes}
+Added: a line-by-line map from the algorithm of p. 7 to chebfft. The endpoint
+x_N = -1 is analogous, with the factor (-1)^(n+1).
+:::
+
+## Program 18: Chebyshev differentiation via the FFT {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p18_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p18_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p18.m >}}
+```
+:::
+
+::: {.notes}
+Not referenced explicitly in the notes; placed after the algorithm. The MATLAB
+file uses "option 2", x = cos(pi*linspace(0,1,N)), i.e. only N points (degree
+N - 1). The Python versions use the lecture's N + 1 points x_j = cos(j pi/N)
+("option 1" in p18.m), so that N means the same as in the notes and in Program 11.
+:::
+
+## Output 18
+
+::: {.fig-fill style="width: 72%" pdf-height="0.62"}
+```{python}
+{{< include ../code/python/p18_np.py >}}
+```
+:::
+
+Same function and same $N$ as Program 11 (Chapter 6), which used the matrix $D_N$:
+the errors agree to rounding level. The FFT changes the [cost]{.red}, not the result.
+
+::: {.notes}
+The errors are about 1e-2 for N = 10 and 1e-9 for N = 20 (spectral accuracy).
+Checked: max |chebfft(f) - D_N f| is about 2e-14 for N = 10 and 20.
+:::
+
+## Higher derivatives
+
+It is straightforward to generalise the method to higher derivatives.
+
+- At the stage of differentiation in Fourier space, multiply by $(ik)^\nu$ to
+  compute the $\nu$th derivative.
+- If $\nu$ is [odd]{.red}, set $\hat W_N = 0$, as before.
+- If $\nu$ is even, keep $\hat W_N = (iN)^\nu \hat V_N$: the Nyquist term is now a
+  multiple of $\cos N\theta$, which does not vanish at the grid points.
+- Transforming back from $\theta$ to $x$ requires the appropriate
+  [chain-rule factors]{.red} (next slide).
+
+::: {.notes}
+Source: p. 9 (bottom). The reason for the rule (odd versus even nu) is added:
+d^nu/dtheta^nu of cos(N theta) is a multiple of sin(N theta) for odd nu, which
+vanishes at theta_j, and of cos(N theta) for even nu, which does not.
+:::
+
+## Exercise: the second derivative
+
+::: {.keybox}
+[Exercise]{.boxtitle}
+To differentiate a polynomial interpolant with the FFT, we need the factors that
+convert derivatives in $\theta$ (equispaced grid) into derivatives in $x$
+(Chebyshev grid).
+
+- Prove that the second derivatives are related by
+$$
+p''(x) = \frac{-x}{(1 - x^2)^{3/2}}\, P'(\theta) + \frac{1}{1 - x^2}\, P''(\theta).
+$$
+- Hence, if $W_j$ and $W_j^{(2)}$ are the first and second derivatives on the
+  equispaced grid, the second derivative on the Chebyshev grid is
+$$
+w_j^{(2)} = \frac{-x_j}{(1 - x_j^2)^{3/2}}\, W_j + \frac{1}{1 - x_j^2}\, W_j^{(2)},
+\qquad 1 \le j \le N - 1.
+$$
+- Derive the special formulas needed for $j = 0$ and $j = N$.
+:::
+
+::: {.notes}
+Source: p. 10. Checked. Hint: d/dx = -(1/sin theta) d/dtheta; apply it to
+p'(x) = -P'(theta)/sin(theta). Answer to the last part (for the lecturer):
+p''(+-1) = sum_n (+-1)^n n^2 (n^2 - 1)/3 a_n, since T_n''(1) = n^2(n^2 - 1)/3
+(checked numerically). Program 20 uses exactly the interior formula.
+:::
+
+## Problem 1: the wave equation in 1D
+
+$$
+u_{tt} = u_{xx}, \qquad -1 < x < 1, \quad t > 0, \qquad u(\pm 1, t) = 0.
+$$
+
+- We use the [leap frog]{.red} formula in $t$ and [Chebyshev spectral
+  differentiation]{.red} in $x$. With $v^n_j \approx u(x_j, n\Delta t)$,
+$$
+\frac{\mathbf v^{n+1} - 2\mathbf v^n + \mathbf v^{n-1}}{\Delta t^2} = \mathbf w^n,
+\qquad
+\mathbf w^n = \text{2nd derivative of the interpolant of } \mathbf v^n .
+$$
+- $\mathbf w^n$ is computed by applying chebfft twice: $O(N\log N)$ work per step.
+- Setting $w^n_0 = w^n_N = 0$ keeps the boundary values $v_0$, $v_N$ at their
+  initial values ($\approx 0$): the boundary conditions.
+
+::: {.notes}
+Source: p. 11 (first bullets). The fully discrete formula is added; it is the
+line vnew = 2*v - vold + dt^2*w of Program 19.
+:::
+
+## Starting the leap frog scheme
+
+- Leap frog is a [two-step]{.red} scheme: to compute $\mathbf v^1$ we need
+  $\mathbf v^0$ and $\mathbf v^{-1}$, i.e. $u$ at $t = 0$ and at $t = -\Delta t$,
+  the previous time step.
+- In general, $u(x, -\Delta t)$ must be obtained from the initial conditions
+  $u(x, 0) = u_0(x)$, $u_t(x, 0) = v_0(x)$ by another time-stepping method.
+- In our example we take the data of a [left-moving Gaussian pulse]{.red}
+  $u(x, t) = e^{-200(x + t)^2}$:
+$$
+v^0_j = e^{-200 x_j^2}, \qquad v^{-1}_j = e^{-200 (x_j - \Delta t)^2}.
+$$
+
+::: {.sidebox}
+This choice comes from the initial conditions $u_0(x) = e^{-200x^2}$ and
+$v_0(x) = u_0'(x)$: by d'Alembert's formula the solution is then
+$u(x, t) = u_0(x + t)$, as long as the pulse is away from the boundaries.
+:::
+
+::: {.notes}
+Source: p. 11. The notes say only that the choice at t = -dt "comes from some
+appropriate initial conditions"; these are now given explicitly:
+d'Alembert gives (1/2)[u0(x+t) + u0(x-t)] + (1/2) int_{x-t}^{x+t} u0'(s) ds = u0(x+t).
+:::
+
+## Program 19: wave equation on a Chebyshev grid {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p19_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p19_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p19.m >}}
+```
+:::
+
+::: {.notes}
+The MATLAB waitbar and the waterfall plot are replaced by a static figure of the
+same data: a waterfall plot clipped to |u| <= 2, as MATLAB's axis command does,
+and the maximum of |v| at the plotting times.
+:::
+
+## Output 19
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p19_np.py >}}
+```
+:::
+
+The pulse moves left until $t \approx 0.025$; then oscillations at the boundaries,
+where the grid is finest, grow by a factor $\approx 100$ per plotting interval:
+[unstable]{.red}.
+
+::: {.notes}
+Program 19 as given in the course (N = 128, dt = 9.5/N^2, tmax = 0.1). The time
+step is just above the stability limit, see the next slide. (Trefethen's
+original uses dt = 8/N^2 and runs to t = 4.)
+:::
+
+## Why it blows up: the time-step restriction {.dense}
+
+Take an eigenvector of the discrete second-derivative operator (with the
+boundary conditions), eigenvalue $\lambda < 0$. Leap frog gives
+$\mathbf v^{n+1} - 2\mathbf v^n + \mathbf v^{n-1} = \Delta t^2 \lambda\, \mathbf v^n$,
+and $\mathbf v^n = g^n \mathbf v^0$ leads to
+$$
+g^2 - (2 + \Delta t^2 \lambda)\, g + 1 = 0 .
+$$
+The two roots have product $1$, so both satisfy $|g| \le 1$ only if they are
+complex conjugates on the unit circle, i.e. $-4 \le \Delta t^2\lambda \le 0$.
+
+::: {.keybox}
+Stability requires $\Delta t^2 \rho \le 4$, $\rho = \max|\lambda|$. On the Chebyshev
+grid $\rho \approx 0.047\,N^4$ (the points near $\pm1$ are $O(N^{-2})$ apart), so
+$$
+\Delta t \lesssim 9.2/N^2 \;\text{ in 1D}, \qquad
+\Delta t \lesssim 9.2/(\sqrt2\, N^2) \approx 6.5/N^2 \;\text{ in 2D}.
+$$
+:::
+
+Program 19 uses $\Delta t = 9.5/N^2$: one root has $|g| \approx 1.68$, a growth
+factor $1.68^9 \approx 100$ per plotting interval (9 steps), as observed.
+
+::: {.notes}
+Added (not in the notes): this explains Output 19 and Output 20. rho was
+computed with cheb for the interior block of D_N^2: 0.0474 N^4 for N = 48, 64,
+128. In 2D the eigenvalues of the Laplacian are sums of two 1D eigenvalues, so
+rho doubles. With Fourier methods rho ~ N^2/4 and the restriction is only
+dt = O(1/N); the O(1/N^2) restriction comes from the clustering of the
+Chebyshev points. Trefethen treats this in Chapter 10 (time-stepping and
+stability regions).
+:::
+
+## With a stable time step
+
+::: {.fig-fill style="width: 72%" pdf-height="0.6"}
+```{python}
+{{< include figures/chap_08/wave1d_stable.py >}}
+```
+:::
+
+Program 19 with $\Delta t = 8/N^2$, run to $t = 4$: the pulse moves left, is
+reflected at $x = -1$ with a change of sign, then again at $x = 1$, and is back at
+$x = 0$ at $t = 4$.
+
+::: {.notes}
+Added figure (figures/chap_08/wave1d_stable.py): the same scheme with
+Trefethen's time step 8/N^2 and final time 4, N = 128 as in the course program.
+:::
+
+## Problem 2: the wave equation in 2D
+
+Solve
+$$
+u_{tt} = u_{xx} + u_{yy}, \qquad -1 < x, y < 1, \quad t > 0,
+\qquad u = 0 \text{ on the boundary},
+$$
+with initial data
+$$
+u(x, y, 0) = \exp\!\big\{-40\big[(x - \tfrac25)^2 + y^2\big]\big\},
+\qquad u_t(x, y, 0) = 0.
+$$
+
+- Tensor-product Chebyshev grid; $v_{ij} \approx u(x_j, y_i)$, so [rows]{.red} of
+  the array correspond to fixed $y_i$ and [columns]{.red} to fixed $x_j$.
+- $u_{xx}$: FFT along each row; $u_{yy}$: FFT along each column; both with the
+  second-derivative formula of the exercise.
+- Leap frog as in 1D, started with $\mathbf v^{-1} = \mathbf v^0$ (zero initial
+  velocity).
+
+::: {.notes}
+Source: p. 12 (top). The bullets on the discretisation summarise Program 20.
+The start v^{-1} = v^0 is only first-order accurate; the Taylor expansion
+u(-dt) = u(0) + (dt^2/2)(u_xx + u_yy)(0) + O(dt^4) would be a better choice.
+:::
+
+## Program 20: wave equation in 2D via the FFT {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p20_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p20_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p20.m >}}
+```
+:::
+
+::: {.notes}
+The MATLAB loops over the interior rows (and then columns) are replaced by one
+FFT along an array axis for all rows at once; the y-derivatives are the
+x-derivatives of the transposed array (y = x). MATLAB's interp2(..., 'spline')
+for the plots is replaced by the polynomial interpolant itself (barycentric
+formula), and the four figure windows by one figure with four panels.
+:::
+
+## Output 20
+
+:::: {.columns}
+::: {.column width="64%"}
+::: {.fig-fill style="width: 92%" pdf-height="0.82"}
+```{python}
+{{< include ../code/python/p20_np.py >}}
+```
+:::
+:::
+
+::: {.column width="36%"}
+<br>
+
+The time step $\Delta t = 6.6/N^2$ (after rounding the number of steps,
+$6.62/N^2$) exceeds the 2D limit $\approx 6.5/N^2$.
+
+<br>
+
+The computation is [unstable]{.red} again: already at the second snapshot
+$\max|u| \approx 6\times 10^5$. The last two panels are empty because all
+values are clipped.
+:::
+::::
+
+::: {.notes}
+Program 20 as given in the course (N = 48, dt = 6.6/N^2). Values outside the
+axis range are clipped, as in MATLAB, so the last two panels are empty.
+(Trefethen's original uses N = 24 and dt = 6/N^2.)
+:::
+
+## Output 20 with a stable time step
+
+:::: {.columns}
+::: {.column width="64%"}
+::: {.fig-fill style="width: 92%" pdf-height="0.82"}
+```{python}
+{{< include figures/chap_08/wave2d_stable.py >}}
+```
+:::
+:::
+
+::: {.column width="36%"}
+<br>
+
+Program 20 with $\Delta t = 6/N^2$, below the stability limit.
+
+<br>
+
+The pulse spreads as a [circular wave]{.red}, which is then reflected by the
+walls of the square.
+:::
+::::
+
+::: {.notes}
+Added figure (figures/chap_08/wave2d_stable.py): the same scheme with
+Trefethen's time step 6/N^2, N = 48; there u_xx and u_yy are computed with the
+matrix D_N^2, which agrees with the FFT version up to rounding errors.
+:::
+
+## Exercises
+
+::: {.keybox}
+[Exercise 1]{.boxtitle}
+Write a program to study the relative efficiencies of `cheb` and `chebfft` as a
+function of $N$. Do not count the time taken to form $D_N$, only the time taken to
+multiply $D_N$ by a vector.
+:::
+
+::: {.keybox}
+[Exercise 2]{.boxtitle}
+Write a code `chebfft2` for second-order differentiation by the FFT, and show by
+examples that it matches the results obtained with matrices, apart from rounding
+errors.
+:::
+
+::: {.keybox}
+[Exercise 3]{.boxtitle}
+Write a code `chebdct` that computes the same result as `chebfft` but uses the
+discrete cosine transform (MATLAB: `dct`, Signal Processing Toolbox; Python:
+`scipy.fft.dct`), restricted to real data. What gain in efficiency do you observe?
+:::
+
+::: {.notes}
+Source: pp. 12-13. The Python function for Exercise 3 is added. Hint: the FFT of
+the even vector V of length 2N is a type-I DCT of v (scipy.fft.dct(v, type=1)),
+so the work is halved.
+:::
+
+## Summary
+
+::: {.keybox}
+- $x = \cos\theta = \operatorname{Re} z$ links Chebyshev series in $x$, even Fourier
+  series in $\theta$ and Laurent series in $z$: $\;p(x) = \tilde p(z) = P(\theta)$.
+- Polynomial interpolation in the [Chebyshev points]{.red} is trigonometric
+  interpolation in [equispaced]{.red} angles, so $p'$ can be computed with the
+  [FFT]{.red} in $O(N\log N)$ operations: extend evenly, multiply by $ik$, transform
+  back, divide by $-\sin\theta$ (l'Hôpital at $x = \pm 1$).
+- Higher derivatives: multiply by $(ik)^\nu$ and apply the chain-rule factors.
+- Explicit time-stepping on a Chebyshev grid requires $\Delta t = O(N^{-2})$.
+:::
+
+::: {.notes}
+Summary of the chapter.
+:::
+
+## Looking back over the course {.dense}
+
+- **Chapter 1:** finite differences of infinite order give dense spectral
+  differentiation matrices.
+- **Chapters 2--3:** Fourier methods: band-limited interpolation on unbounded and
+  periodic grids, the DFT and the FFT.
+- **Chapters 5--6:** non-periodic problems: polynomial interpolation in clustered
+  (Chebyshev) points and the matrix $D_N$.
+- **Chapter 7:** boundary value problems, linear and nonlinear, in 1D and 2D.
+- **Chapter 8:** the FFT links the two worlds: fast Chebyshev differentiation,
+  time-dependent problems.
+
+::: {.keybox}
+One principle throughout: [interpolate globally, then differentiate the
+interpolant]{.red}. For smooth solutions this gives spectral accuracy.
+:::
+
+**Further reading:** Trefethen, *Spectral Methods in MATLAB*, Chapters 9--14
+(eigenvalues and pseudospectra, time-stepping and stability regions, polar
+coordinates, quadrature, boundary conditions, fourth-order problems).
+
+::: {.notes}
+Added: the course has no notes beyond Chapter 8, so the deck ends with a short
+overview of the course and pointers to the remaining chapters of Trefethen's
+book. Chapter 10 there explains the time-step restriction met in Programs 19
+and 20.
+:::

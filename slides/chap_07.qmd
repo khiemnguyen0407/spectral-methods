@@ -1,0 +1,1079 @@
+---
+title: "Boundary Value Problems"
+subtitle: "Chapter 7"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From differentiation matrices to boundary value problems {.dense}
+
+In Chapter 6 we built the Chebyshev points $x_j = \cos(j\pi/N)$ and the
+differentiation matrix $D_N$: $\,w = D_N v\,$ approximates $u'$ at the grid points.
+
+::: {.keybox}
+How do we use $D_N$ to solve a [boundary value problem]{.red}, and how do we impose
+the [boundary conditions]{.red}?
+:::
+
+Five model problems, all with $u = 0$ on the boundary:
+
+| | Problem | Equation | Program |
+|:-:|:--|:--|:-:|
+| 1 | linear, 1-D | $u_{xx} = e^{4x}$ | 13 |
+| 2 | nonlinear, 1-D | $u_{xx} = e^{u}$ | 14 |
+| 3 | eigenvalue, 1-D | $u_{xx} = \lambda u$ | 15 |
+| 4 | Poisson, 2-D | $u_{xx} + u_{yy} = 10\sin(8x(y-1))$ | 16, 16B |
+| 5 | Helmholtz, 2-D | $u_{xx} + u_{yy} + k^2 u = f(x,y)$ | 17 |
+
+::: {.notes}
+Added for the slides: an overview of the chapter (pp. 1-14) and the link to
+Chapter 6.
+:::
+
+## Boundary value problem 1: a 1-D Poisson equation
+
+::: {.keybox}
+$$
+u_{xx} = e^{4x}, \quad -1 < x < 1, \qquad u(\pm 1) = 0.
+$$
+:::
+
+This is a one-dimensional Poisson equation, with exact solution
+$$
+u(x) = \tfrac{1}{16}\left(e^{4x} - x \sinh 4 - \cosh 4\right).
+$$
+
+::: {.sidebox}
+[Check]{.boxtitle}
+$u_{xx} = \tfrac{1}{16}\cdot 16\, e^{4x} = e^{4x}$, and, since $\cosh 4 \pm \sinh 4 = e^{\pm 4}$,
+$$
+u(\pm 1) = \tfrac{1}{16}\left(e^{\pm 4} \mp \sinh 4 - \cosh 4\right) = 0 .
+$$
+:::
+
+To solve the problem numerically we must answer two questions:
+[(i)]{.blue} how do we approximate $u_{xx}$? [(ii)]{.blue} how do we impose $u(\pm1) = 0$?
+
+::: {.notes}
+Source: p. 1. The check of the exact solution and the two guiding questions are
+added for the slides.
+:::
+
+## (i) The second derivative: the matrix $D_N^2$
+
+- If $v$ holds the values at the grid points of a polynomial $p$ of degree
+  $\le N$, then $D_N v$ holds the values of $p'$, [exactly]{.red}.
+- $p'$ is again a polynomial (of degree $\le N-1$), so $D_N (D_N v)$ holds the
+  values of $p''$.
+
+. . .
+
+::: {.keybox}
+We approximate the second derivative with $D_N^2$, the [square]{.red} of $D_N$.
+:::
+
+$D_N^2$ can be computed
+
+- by squaring $D_N$, which costs $O(N^3)$ floating point operations, or
+- by explicit formulas or recurrences for its entries, which cost $O(N^2)$ flops.
+
+The programs simply compute `D @ D`, which is cheap for the values of $N$ used here.
+
+::: {.notes}
+Source: p. 1, item (i). The argument that D_N^2 gives p'' exactly at the grid
+points is added (it is the missing link between "differentiate twice" and
+"square the matrix").
+:::
+
+## (ii) Imposing the boundary conditions
+
+We take the [interior]{.red} Chebyshev points $x_1, \dots, x_{N-1}$ as our
+computational grid, with the vector of unknowns $v = (v_1, \dots, v_{N-1})^T$.
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include figures/chap_07/stripping.py >}}
+```
+:::
+
+$v_0 = v_N = 0$ is known, so columns $0$ and $N$ of $D_N^2$ multiply zeros;
+$w_0$ and $w_N$ are not needed, so rows $0$ and $N$ are dropped.
+
+::: {.notes}
+Source: pp. 1-2. Figure: figures/chap_07/stripping.py, after the sketch on p. 2.
+:::
+
+## The stripped matrix $\widetilde D_N^2$
+
+To solve the 1-D Poisson problem by a Chebyshev spectral method, we use the
+$(N-1)\times(N-1)$ matrix $\widetilde D_N^2$ obtained by stripping $D_N^2$ of its
+first and last rows and columns.
+
+::: {.keybox}
+With rows and columns of $D_N^2$ numbered $0, \dots, N$:
+$$
+\widetilde D_N^2 = \big(D_N^2\big)_{1:N-1,\;1:N-1}.
+$$
+
+- MATLAB (indices from 1): `D2 = D2(2:N,2:N)`, i.e. `D2(2:end-1,2:end-1)`
+- NumPy / PyTorch (indices from 0): `D2 = D2[1:N, 1:N]`
+:::
+
+[Numerical solution:]{.red} solve the linear system
+$$
+\widetilde D_N^2\, v = f, \qquad f = \big(f(x_1), \dots, f(x_{N-1})\big)^T, \quad f(x) = e^{4x}.
+$$
+
+::: {.notes}
+Source: p. 2. Corrected: the notes write the right-hand side of the definition
+with a tilde, i.e. tilde-D^2 = tilde-D^2(1:N-1, 1:N-1); it must be the full
+matrix D_N^2 on the right. The NumPy/PyTorch index form is added.
+:::
+
+## What the method really does
+
+Spectral differentiation with the boundary conditions is carried out like this.
+
+- Let $p$ be the unique polynomial of degree $\le N$ with
+$$
+p(\pm1) = 0 \quad\text{and}\quad p(x_j) = v_j, \quad 1 \le j \le N-1.
+$$
+- Set $w_j = p''(x_j)$, $\;1 \le j \le N-1$.
+
+. . .
+
+$D_N^2$ is an $(N+1)\times(N+1)$ matrix that maps $(v_0, \dots, v_N)^T$ to
+$(w_0, \dots, w_N)^T$. The procedure above amounts to the decision:
+
+::: {.keybox}
+- [Fix]{.red} $v_0$ and $v_N$ at zero (the boundary conditions).
+- [Ignore]{.red} $w_0$ and $w_N$ (no equation at $x = \pm1$).
+:::
+
+Requiring $w_j = f(x_j)$ at the interior points gives $\widetilde D_N^2 v = f$:
+the differential equation is [collocated]{.red} at $x_1, \dots, x_{N-1}$.
+
+::: {.notes}
+Source: p. 3. The last sentence (collocation) is added to connect the decision
+with the linear system of the previous slide.
+:::
+
+## Why may we ignore $w_0$ and $w_N$?
+
+- The Dirichlet condition prescribes $u$ on the [whole boundary]{.red}
+  $x = \pm 1$. There the two boundary conditions take the place of the
+  differential equation, and the system stays square: $N-1$ equations for
+  $N-1$ unknowns.
+
+. . .
+
+- What is [not]{.red} prescribed at the boundary is the derivative $u_x(\pm1)$,
+  the so-called [reaction]{.red} (in mechanics, e.g. the support force or the
+  boundary flux). It is not needed to compute $v$.
+
+. . .
+
+- Once $v$ is known, the reaction can be computed in [post-processing]{.red}, by
+  differentiating the interpolant:
+$$
+u_x(\pm 1) \approx p'(\pm 1), \qquad
+\text{i.e. the entries } (D_N v)_0 \text{ and } (D_N v)_N, \text{ with } v_0 = v_N = 0.
+$$
+
+::: {.notes}
+Source: p. 3 (blue remark). The remark is reorganised: why the boundary rows
+may be dropped, what the reaction is, and how it is recovered afterwards (the
+formula with D_N is added).
+:::
+
+## More than point values
+
+::: {.keybox}
+Although the algorithm computes only the vector $(v_1, \dots, v_{N-1})^T$ of
+approximations to $u$ at the grid points, as always with spectral methods we
+really have more information than just point values: implicitly we are dealing
+with a [polynomial interpolant]{.red} $p(x)$.
+:::
+
+- $p$ can be evaluated anywhere in $[-1, 1]$, e.g. with the barycentric formula.
+  Program 13 measures the error both at the grid points and on a fine grid.
+- $p$ can be differentiated, e.g. for the reaction $u_x(\pm 1) \approx p'(\pm 1)$.
+
+::: {.notes}
+Source: p. 4 (top). Corrected: the notes speak of the vector (v_1, ..., v_N)^T;
+the computed unknowns are v_1, ..., v_{N-1} (v_0 = v_N = 0 are fixed). The two
+bullets are added.
+:::
+
+## For comparison: linear finite elements {.dense}
+
+Program 13 also solves the problem with the finite element method (FEM).
+
+:::: {.columns}
+::: {.column width="55%"}
+- Multiply $u'' = f$ by a test function $\varphi$ with $\varphi(\pm1) = 0$ and
+  integrate by parts:
+$$
+-\int_{-1}^{1} u'\varphi'\,dx = \int_{-1}^{1} f\varphi\,dx.
+$$
+- Use hat functions $\varphi_i$ on $N+1$ equispaced nodes $p_i$,
+  $h = 2/N$, and $u_h = \sum_i u_i \varphi_i$:
+$$
+K u = -F, \quad K_{ij} = \int \varphi_i'\varphi_j'\,dx, \quad F_i = \int f\varphi_i\,dx.
+$$
+- $u_0 = u_N = 0$: strike the first and last rows and columns of $K$, just as for
+  $\widetilde D_N^2$.
+:::
+
+::: {.column width="45%"}
+::: {.sidebox}
+[Element by element]{.boxtitle}
+On each element the stiffness matrix is
+$$
+\frac1h \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix},
+$$
+and $F_i$ is computed by Gauss quadrature on the element.
+
+In 1-D, with exact integration of $F$, the FEM solution is [exact at the
+nodes]{.red}; between the nodes it is piecewise linear, with error $O(h^2)$.
+:::
+:::
+::::
+
+::: {.notes}
+Added for the slides: Program 13 compares the spectral solution with a
+linear finite element solution, which the handwritten notes do not describe.
+The nodal exactness in 1-D (for -u'' = f with linear elements) follows because
+the Green's function G(x_i, .) is piecewise linear with its kink at a node, so
+it lies in the finite element space.
+:::
+
+## The function cheb (Chapter 6) {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/cheb_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/cheb_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/cheb.m >}}
+```
+:::
+
+::: {.notes}
+The helper from Chapter 6, used by every program of this chapter.
+:::
+
+## Program 13: linear BVP, spectral method vs. FEM {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p13_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p13_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p13.m >}}
+```
+:::
+
+::: {.notes}
+Program 13 for BVP 1 (pp. 1-4), plus a second right-hand side f = x^3 with
+exact solution (x^5 - x)/20. Changes from p13.m: (1) fixed a bug: the FEM error
+for f = x^3 was measured against the exact solution at the Chebyshev points x
+instead of the FEM nodes p (both have 65 entries, so MATLAB did not complain;
+the reported "error" was about 0.05); (2) fs was used in the first title before
+it was defined; (3) MATLAB's adaptive integral() is replaced by 10-point
+Gauss-Legendre quadrature on each element; (4) N is not redefined: the FEM uses
+nDof = N + 1 nodes; (5) the error is also measured on a fine grid, through the
+polynomial interpolant (spectral) and the piecewise-linear interpolant (FEM).
+:::
+
+## Output 13
+
+::: {.fig-fill style="width: 72%" pdf-height="0.66"}
+```{python}
+{{< include ../code/python/p13_np.py >}}
+```
+:::
+
+Spectral: error $\approx 10^{-13}$ [everywhere]{.red} (rounding). FEM: exact at
+the nodes, but $O(h^2)$ in between ($6\times10^{-3}$ and $10^{-4}$).
+
+::: {.notes}
+The spectral error of about 1e-13 is set by rounding: the condition number of
+the stripped matrix grows like N^4 (about 3e5 for N = 64).
+:::
+
+## Boundary value problem 2: a nonlinear equation
+
+::: {.keybox}
+$$
+u_{xx} = e^{u}, \quad -1 < x < 1, \qquad u(\pm 1) = 0.
+$$
+:::
+
+- Nonlinear problems are normally solved [iteratively]{.red}, by Newton's method
+  or by a fixed-point method.
+- With spectral differentiation, the discrete form of the equation is, formally,
+$$
+\widetilde D_N^2\, v = \exp(v),
+$$
+  where $\exp(v)$ is the column vector defined componentwise by
+  $[\exp(v)]_j = \exp(v_j)$.
+
+::: {.notes}
+Source: p. 4 (bottom) and p. 5 (definition of exp(v)). The notes write the
+unknown vector as u here and as v elsewhere; the slides use v throughout.
+:::
+
+## Solution method: fixed-point iteration
+
+The simplest candidate is the fixed-point iteration:
+
+::: {.keybox}
+$$
+\widetilde D_N^2\, v_{\text{new}} = \exp(v_{\text{old}}),
+\qquad\text{i.e.}\qquad
+v_{\text{new}} = \big(\widetilde D_N^2\big)^{-1} \exp(v_{\text{old}}).
+$$
+:::
+
+- An [initial guess]{.red} must be supplied to the solver, e.g. the zero vector.
+- Each step is one linear solve, always with the same matrix $\widetilde D_N^2$.
+- Program 14 ($N = 16$) stops when
+  $\|v_{\text{new}} - v_{\text{old}}\|_\infty < 10^{-15}$.
+
+::: {.notes}
+Source: pp. 4-5. "It is obvious that the fixed point method is the first
+candidate" is rephrased; the stopping criterion is that of Program 14.
+:::
+
+## Why does the iteration converge? {.dense}
+
+Linearise about the solution $v$: the error $e = v_{\text{old}} - v$ is mapped to
+$$
+e_{\text{new}} \approx \big(\widetilde D_N^2\big)^{-1} \operatorname{diag}\!\big(e^{v}\big)\, e .
+$$
+
+- Since $u_{xx} = e^u > 0$, $u$ is convex and vanishes at $\pm 1$; hence $u \le 0$
+  and $0 < e^{u} \le 1$.
+- The eigenvalues of $\widetilde D_N^2$ approximate $-n^2\pi^2/4$ (BVP 3 below);
+  the one closest to zero is $\approx -\pi^2/4$, so $(\widetilde D_N^2)^{-1}$ has
+  eigenvalues of modulus at most $\approx 4/\pi^2$.
+
+::: {.keybox}
+The error shrinks by a factor of roughly $4/\pi^2 \approx 0.41$ or less per step:
+[linear convergence]{.red}. Program 14 observes the factor $0.29$.
+:::
+
+Newton's method converges [quadratically]{.red} instead (exercise at the end).
+
+::: {.notes}
+Added for the slides: the course program computes eig(D2), which is what this
+estimate uses (Program 14 plots the bound). For the continuous problem the
+bound is rigorous in L^2: (d^2/dx^2)^{-1} with Dirichlet conditions is
+self-adjoint with norm 4/pi^2, and multiplication by e^u has norm <= 1. The
+observed factor 0.294 is the spectral radius of inv(D2) diag(e^v) at the
+solution.
+:::
+
+## The exact solution of BVP 2
+
+To measure the error we need the exact solution. Try the symmetric ansatz
+$$
+u(x) = \ln\!\big(2c^2 \sec^2(cx)\big) = \ln(2c^2) - 2\ln\cos(cx).
+$$
+
+::: {.sidebox}
+$u_x = 2c\tan(cx), \qquad u_{xx} = 2c^2\sec^2(cx) = e^{u}. \;\checkmark$
+:::
+
+The boundary conditions fix $c$:
+$$
+u(\pm 1) = 0 \iff 2c^2 = \cos^2 c \iff \cos c = \sqrt2\, c,
+\qquad c = 0.5882509700\ldots
+$$
+(computed by Newton's method in Program 14), so $u(0) = \ln(2c^2) = -0.36805602444\ldots$
+
+::: {.notes}
+Added for the slides (not in the handwritten notes). The course's p14.m used
+u = log(0.5 c1 (-1 + tanh^2(0.5 sqrt(c1)|x|))) with c1 = -1.38416 from
+Mathematica; this is the same formula with c1 = -4c^2, but with only six
+digits of c1, so its "absolute error at x = 0" (about 2.3e-6) measured the
+constant, not the method. The Python programs solve cos c = sqrt(2) c with
+Newton's method instead.
+:::
+
+## Program 14: nonlinear BVP by fixed-point iteration {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p14_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p14_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p14.m >}}
+```
+:::
+
+::: {.notes}
+Program 14 for BVP 2 (pp. 4-5). Changes from p14.m: the exact solution uses the
+accurate constant c (previous slide); eig(D2), computed but unused in p14.m,
+now gives the bound (1/min|lambda|)^k in the convergence plot, which also
+realises the commented-out printing of change/changeOld; the two MATLAB
+figures (solution and Lagrange interpolant) are merged into one figure.
+:::
+
+## Output 14
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p14_np.py >}}
+```
+:::
+
+29 steps; $u(0)$ is correct to $5\times10^{-14}$, and with only 17 points the
+interpolant $p(x)$ is accurate to $2\times10^{-13}$ on all of $[-1,1]$.
+The iteration converges linearly, faster than the bound $(4/\pi^2)^k$.
+
+::: {.notes}
+The exact u(0) is -0.368056024441433; Program 14 gives -0.368056024441488.
+:::
+
+## Boundary value problem 3: an eigenvalue problem
+
+::: {.keybox}
+$$
+u_{xx} = \lambda u, \quad -1 < x < 1, \qquad u(\pm 1) = 0.
+$$
+:::
+
+- Without boundary conditions, [every]{.red} $\lambda$ would be an eigenvalue
+  (with eigenfunctions $e^{\pm\sqrt{\lambda}\,x}$). The eigenvalues are determined
+  by the [boundary conditions]{.red}, so the discretisation must take them into
+  account.
+
+. . .
+
+- With the stripped matrix, the appropriate discrete form is
+$$
+\widetilde D_N^2\, v = \lambda v
+\quad\iff\quad
+\big(\widetilde D_N^2 - \lambda I\big)\, v = 0 .
+$$
+- Thus the eigenvalues of the BVP are approximated by those of the matrix
+  $\widetilde D_N^2$, computed by a built-in function: `eig` (MATLAB),
+  `numpy.linalg.eig`, `torch.linalg.eig`.
+
+::: {.notes}
+Source: pp. 5-6. Clarified: "the eigenvalue problem in the current form of the
+differential equation depends mainly on the boundary condition" is made
+precise by the remark that without boundary conditions every lambda is an
+eigenvalue.
+:::
+
+## Exact eigenvalues and eigenfunctions
+
+The eigenvalues and eigenfunctions of this BVP are
+
+::: {.keybox .large}
+$$
+\lambda_n = -\frac{n^2\pi^2}{4}, \qquad
+u_n(x) = \sin\!\Big(n\pi\,\frac{x+1}{2}\Big), \qquad n = 1, 2, \dots
+$$
+:::
+
+<br>
+
+::: {.sidebox}
+[Exercise]{.boxtitle}
+Prove that these are the eigenvalues and the corresponding eigenfunctions of
+the BVP $\;u_{xx} = \lambda u$, $\;-1 < x < 1$, $\;u(1) = u(-1) = 0$.
+:::
+
+::: {.notes}
+Source: p. 6. Hint for the exercise: multiply by u and integrate by parts to
+show lambda < 0; with lambda = -mu^2, u = A cos(mu x) + B sin(mu x), and the two
+boundary conditions force sin(2 mu) = 0 with a nonzero solution, i.e.
+mu = n pi/2.
+:::
+
+## Program 15: eigenvalues of $\widetilde D_N^2$ {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p15_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p15_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p15.m >}}
+```
+:::
+
+::: {.notes}
+Program 15 for BVP 3 (pp. 5-6), N = 60. Changes from p15.m: the eigenvectors
+are drawn with their polynomial interpolant (barycentric formula), the function
+the spectral method actually represents, instead of a cubic spline (p15.m had
+polyval(polyfit(...)) commented out because it is unstable for N = 60); the
+sign of each eigenvector is fixed so that the plots are reproducible.
+:::
+
+## Output 15
+
+::: {.fig-fill style="width: 70%" pdf-height="0.68"}
+```{python}
+{{< include ../code/python/p15_np.py >}}
+```
+:::
+
+$\lambda_n = -n^2\,\pi^2/4$ to 13 digits up to $n = 20$, but only 7 digits for
+$n = 30$. [ppw:]{.blue} wavelength $4/n$ over the central spacing $\approx\pi/N$.
+
+::: {.notes}
+Mode n has wavelength 4/n; near x = 0 the Chebyshev spacing is about pi/N, so
+there are 4N/(pi n) points per wavelength there.
+:::
+
+## How many eigenvalues are accurate?
+
+::: {.fig-fill style="width: 72%" pdf-height="0.55"}
+```{python}
+{{< include figures/chap_07/eig_accuracy.py >}}
+```
+:::
+
+- About [$\pi$ points per wavelength]{.red} give high accuracy; below 2 the
+  eigenvalues are wrong.
+- The largest eigenvalues of $\widetilde D_N^2$ are spurious: about $-0.047N^4$,
+  instead of $-N^2\pi^2/4$.
+
+::: {.notes}
+Added for the slides (figures/chap_07/eig_accuracy.py, N = 60): it explains the
+ppw column of Output 15. The O(N^4) growth of the largest eigenvalue, about
+-0.047 N^4, was checked for N = 16, 30, 60, 120.
+:::
+
+## Boundary value problem 4: the 2-D Poisson equation
+
+::: {.keybox}
+$$
+u_{xx} + u_{yy} = 10\sin\big(8x(y-1)\big), \quad -1 < x, y < 1, \qquad
+u = 0 \text{ on the boundary.}
+$$
+:::
+
+- For such a problem we naturally set up a grid based on Chebyshev points
+  independently in each direction, called a [tensor product grid]{.red}:
+  the points $(x_i, y_j)$ with $x_i = \cos(i\pi/N)$, $y_j = \cos(j\pi/N)$.
+
+. . .
+
+- The easiest way to solve a problem on a tensor product spectral grid is to use
+  tensor products in linear algebra, also known as
+  [Kronecker products]{.red}.
+
+::: {.notes}
+Source: p. 7. A Poisson equation with homogeneous Dirichlet boundary condition.
+:::
+
+## Kronecker products {.dense}
+
+:::: {.columns}
+::: {.column width="47%"}
+::: {.keybox}
+[Definition]{.boxtitle}
+If $A$ is $p\times q$ and $B$ is $r\times s$, then $A\otimes B$ is the
+$pr\times qs$ matrix with $p\times q$ block form whose $(i,j)$ block is
+$a_{ij}B$:
+$$
+A\otimes B = \begin{bmatrix}
+a_{11}B & \cdots & a_{1q}B\\
+\vdots & & \vdots\\
+a_{p1}B & \cdots & a_{pq}B
+\end{bmatrix}.
+$$
+MATLAB: `kron(A,B)`  
+NumPy: `np.kron(A, B)`  
+PyTorch: `torch.kron(A, B)`
+:::
+:::
+
+::: {.column width="53%"}
+::: {.sidebox}
+[Example]{.boxtitle}
+$$
+\begin{bmatrix} 1 & 2 & 3\\ 4 & 5 & 6 \end{bmatrix} \otimes
+\begin{bmatrix} a & b\\ c & d \end{bmatrix}
+$$
+$$
+= \left[\begin{array}{cc|cc|cc}
+a & b & 2a & 2b & 3a & 3b\\
+c & d & 2c & 2d & 3c & 3d\\ \hline
+4a & 4b & 5a & 5b & 6a & 6b\\
+4c & 4d & 5c & 5d & 6c & 6d
+\end{array}\right]
+$$
+:::
+:::
+::::
+
+::: {.notes}
+Source: pp. 7-8. The general block form and the NumPy/PyTorch commands are
+added.
+:::
+
+## Illustration: $N = 4$
+
+:::: {.columns}
+::: {.column width="40%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_07/tensor_grid.py >}}
+```
+:::
+:::
+
+::: {.column width="60%"}
+Number the 9 interior nodes in [lexicographic order]{.red}: from left to right,
+then from bottom to top. (Chebyshev points run from right to left:
+$x_1 > x_2 > x_3$.)
+
+[Task:]{.blue} approximate the Laplacian by differentiating spectrally in the
+$x$ and $y$ directions independently.
+
+The $3\times3$ second-derivative matrix for $N = 4$ in 1-D
+(`D = cheb(4); D2 = D^2; D2 = D2(2:4,2:4)`):
+$$
+\widetilde D_4^2 = \begin{bmatrix} -14 & 6 & -2\\ 4 & -6 & 4\\ -2 & 6 & -14 \end{bmatrix},
+$$
+and $I$ denotes the $3\times3$ identity.
+:::
+::::
+
+::: {.notes}
+Source: pp. 8-9. Figure: figures/chap_07/tensor_grid.py, after the sketch on
+p. 8 (open circles: boundary nodes, where u = 0). The entries of D_4^2 were
+checked with cheb(4).
+:::
+
+## The discrete Laplacian
+
+::: {.keybox}
+- Second derivative with respect to $x$: $\quad I\otimes\widetilde D_N^2 \quad$ (`kron(I,D2)`)
+- Second derivative with respect to $y$: $\quad \widetilde D_N^2\otimes I \quad$ (`kron(D2,I)`)
+- Discrete Laplacian:
+$$
+L_N = I\otimes\widetilde D_N^2 + \widetilde D_N^2\otimes I .
+$$
+:::
+
+<br>
+
+Why does `kron(I,D2)` correspond to $\partial_{xx}$ and `kron(D2,I)` to
+$\partial_{yy}$? A closer look at the two matrices for $N = 4$ explains it.
+
+::: {.notes}
+Source: p. 9.
+:::
+
+## $I\otimes\widetilde D_4^2$ differentiates in $x$ {.dense}
+
+$$
+I\otimes\widetilde D_4^2\, v =
+\left[\begin{array}{ccc|ccc|ccc}
+-14 & 6 & -2 & & & & & & \\
+4 & -6 & 4 & & & & & & \\
+-2 & 6 & -14 & & & & & & \\ \hline
+ & & & -14 & 6 & -2 & & & \\
+ & & & 4 & -6 & 4 & & & \\
+ & & & -2 & 6 & -14 & & & \\ \hline
+ & & & & & & -14 & 6 & -2\\
+ & & & & & & 4 & -6 & 4\\
+ & & & & & & -2 & 6 & -14
+\end{array}\right]
+\left[\begin{array}{c}
+{\color{#c62a3d}v_1}\\ {\color{#c62a3d}v_2}\\ {\color{#c62a3d}v_3}\\ \hline
+{\color{#3a32a6}v_4}\\ {\color{#3a32a6}v_5}\\ {\color{#3a32a6}v_6}\\ \hline
+v_7\\ v_8\\ v_9
+\end{array}\right]
+$$
+
+[Block diagonal:]{.red} each block $\widetilde D_4^2$ acts on one group,
+$({\color{#c62a3d}v_1, v_2, v_3})$, $({\color{#3a32a6}v_4, v_5, v_6})$ or
+$(v_7, v_8, v_9)$, of nodes in the same row of the grid, i.e. with the
+[same $y$-coordinate]{.red}: $v_1 = u(x_3, y_3)$, $v_2 = u(x_2, y_3)$,
+$v_3 = u(x_1, y_3)$, and so on. So $I\otimes\widetilde D_4^2$ differentiates
+along $x$.
+
+::: {.notes}
+Source: p. 10. Each group lists the x-values in the order x_3, x_2, x_1 (left to
+right), the reverse of the Chebyshev numbering; this does not matter because
+D_N^2 is centrosymmetric: its entries are unchanged when rows and columns are
+both reversed.
+:::
+
+## $\widetilde D_4^2\otimes I$ differentiates in $y$ {.dense}
+
+$$
+\widetilde D_4^2\otimes I\, v =
+\left[\begin{array}{ccc|ccc|ccc}
+-14 & & & 6 & & & -2 & & \\
+ & -14 & & & 6 & & & -2 & \\
+ & & -14 & & & 6 & & & -2\\ \hline
+4 & & & -6 & & & 4 & & \\
+ & 4 & & & -6 & & & 4 & \\
+ & & 4 & & & -6 & & & 4\\ \hline
+-2 & & & 6 & & & -14 & & \\
+ & -2 & & & 6 & & & -14 & \\
+ & & -2 & & & 6 & & & -14
+\end{array}\right]
+\left[\begin{array}{c}
+{\color{#c62a3d}v_1}\\ {\color{#3a32a6}v_2}\\ v_3\\ \hline
+{\color{#c62a3d}v_4}\\ {\color{#3a32a6}v_5}\\ v_6\\ \hline
+{\color{#c62a3d}v_7}\\ {\color{#3a32a6}v_8}\\ v_9
+\end{array}\right]
+$$
+
+[Block $(i,j)$ is $(\widetilde D_4^2)_{ij}\, I$:]{.red} rows 1, 4, 7 involve
+only ${\color{#c62a3d}v_1, v_4, v_7}$, rows 2, 5, 8 only
+${\color{#3a32a6}v_2, v_5, v_8}$, rows 3, 6, 9 only $v_3, v_6, v_9$: nodes in the
+same column of the grid, i.e. with the [same $x$-coordinate]{.red}:
+$v_1 = u(x_3, y_3)$, $v_4 = u(x_3, y_2)$, $v_7 = u(x_3, y_1)$, and so on.
+So $\widetilde D_4^2\otimes I$ differentiates along $y$.
+
+::: {.notes}
+Source: p. 11. Corrected: in the second row of the table on p. 11 the notes
+write v_6 = u(x_2, y_1); it is v_8 = u(x_2, y_1).
+:::
+
+## Summary of the ordering
+
+The node values, arranged as on the grid:
+$$
+\begin{array}{ccc|l}
+v_7 = u(x_3, y_1) & v_8 = u(x_2, y_1) & v_9 = u(x_1, y_1) & \leftarrow \text{fixed } y\\
+v_4 = u(x_3, y_2) & v_5 = u(x_2, y_2) & v_6 = u(x_1, y_2) & \leftarrow \text{fixed } y\\
+v_1 = u(x_3, y_3) & v_2 = u(x_2, y_3) & v_3 = u(x_1, y_3) & \leftarrow \text{fixed } y\\ \hline
+\uparrow \text{fixed } x & \uparrow \text{fixed } x & \uparrow \text{fixed } x &
+\end{array}
+$$
+
+::: {.keybox}
+Laplacian operator in discrete form, by means of the spectral differentiation
+matrix:
+$$
+L_N = \underbrace{I\otimes\widetilde D_N^2}_{\textstyle\text{derivative } D_{xx}}
++ \underbrace{\widetilde D_N^2\otimes I}_{\textstyle\text{derivative } D_{yy}}
+$$
+:::
+
+::: {.notes}
+Source: p. 12. Corrected: the table on p. 12 has v_8 = u(x_2, y_2) and
+v_9 = u(x_1, y_2); they are v_8 = u(x_2, y_1) and v_9 = u(x_1, y_1). The table
+is arranged like the grid of the figure (top row: y_1) rather than row by row
+from v_1.
+:::
+
+## A remark on the ordering in the programs
+
+::: {.sidebox}
+[Programs 16 and 17]{.boxtitle}
+
+- `[xx,yy] = meshgrid(x(2:N),y(2:N)); xx = xx(:)` stacks the grid
+  [column by column]{.red}, so in the programs $y$ runs fastest:
+  $v_1 = u(x_1, y_1)$, $v_2 = u(x_1, y_2)$, $\dots$
+- With this ordering `kron(I,D2)` differentiates in $y$ and `kron(D2,I)` in $x$:
+  the roles swap, but the sum $L_N$ is the [same matrix]{.red}.
+- The vector ordering must match the reshape back to the grid:
+  `order='F'` in NumPy, a transpose in PyTorch.
+:::
+
+[Program 16B]{.blue} builds $L_N$ without `kron`: it adds $\widetilde D_N^2$ on
+the diagonal blocks `My` (fixed $x$) and on the strided index sets `Mx`
+(fixed $y$), for the $N = 4$ example above.
+
+::: {.notes}
+Added for the slides: the course programs use MATLAB's column-major ordering,
+not the row-by-row ordering of the lecture, so this remark prevents confusion
+when reading Programs 16, 16B and 17.
+:::
+
+## Program 16: 2-D Poisson equation {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p16_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p16_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p16.m >}}
+```
+:::
+
+::: {.notes}
+Program 16 for BVP 4 (p. 7), N = 32. The Python versions draw spy(L) and the
+solution in one figure, and interpolate to the fine grid with the 2-D
+polynomial interpolant P uu P^T (P = barycentric interpolation matrix) instead
+of interp2(..., 'spline'). L is stored as a dense matrix, as in p16.m (which
+has the sparse version commented out).
+:::
+
+## Output 16
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p16_np.py >}}
+```
+:::
+
+$L_N$ is $961\times961$, but only about $6\%$ of its entries are nonzero; the dense
+solve takes a fraction of a second.
+
+::: {.notes}
+The nonzeros: each row of kron(I,D2) + kron(D2,I) has 2(N-1) - 1 = 61 nonzero
+entries, i.e. 58621 of 923521.
+:::
+
+## Program 16B: the Laplacian assembled by hand {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p16B_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p16B_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p16B.m >}}
+```
+:::
+
+::: {.notes}
+Program 16B (pp. 8-12). Corrected: p16B.m sets N = 3, for which
+value = uu(N/4+1, N/4+1) uses the non-integer index 1.75 and MATLAB stops with
+an error. The Python versions use N = 4, the example of the lecture, for which
+x_1 = cos(pi/4) = 2^(-1/2) is a grid point. They also check that the result
+equals kron(I,D2) + kron(D2,I) and show the entries of L.
+:::
+
+## Output 16B
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p16B_np.py >}}
+```
+:::
+
+The hand-assembled $L_4$ equals `kron(I,D2) + kron(D2,I)`. With only 9 unknowns,
+$u(2^{-1/2}, 2^{-1/2}) \approx 0.3296$ (0.3207 for $N = 32$).
+
+::: {.notes}
+The entries of L (in the programs' ordering, y fastest) are sums of entries of
+D_4^2: e.g. the diagonal entries are -14 - 14 = -28, -14 - 6 = -20 and
+-6 - 6 = -12.
+:::
+
+## Boundary value problem 5: the Helmholtz equation {.dense}
+
+::: {.keybox}
+$$
+u_{xx} + u_{yy} + k^2 u = f(x,y), \quad -1 < x, y < 1, \qquad
+u = 0 \text{ on the boundary},
+$$
+where $k$ is a real parameter: a variation of the Poisson equation ($k = 0$).
+:::
+
+:::: {.columns}
+::: {.column width="50%"}
+The Helmholtz equation arises in the analysis of [wave propagation]{.red}
+governed by
+$$
+-U_{tt} + U_{xx} + U_{yy} = e^{ikt} f(x,y), \quad -1 < x, y < 1,
+$$
+with $U = 0$ on the boundary. Separation of variables,
+$U(x,y,t) = e^{ikt} u(x,y)$, gives $-U_{tt} = k^2 e^{ikt} u$ and hence the
+Helmholtz equation for $u$.
+:::
+
+::: {.column width="50%"}
+::: {.sidebox}
+[Discretisation]{.boxtitle}
+$$
+\big(L_N + k^2 I\big)\, v = f .
+$$
+Numerical example: $k = 9$ and
+$$
+f(x,y) = \exp\!\big(-10\,[(y-1)^2 + (x-\tfrac12)^2]\big).
+$$
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 13. The intermediate step -U_tt = k^2 e^{ikt} u and the discrete
+system (L_N + k^2 I) v = f are added.
+:::
+
+## Program 17: Helmholtz equation {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p17_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p17_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p17.m >}}
+```
+:::
+
+::: {.notes}
+Program 17 for BVP 5 (p. 13), N = 24, k = 9. The two MATLAB figures (mesh and
+contour plot) are combined into one; interpolation to the fine grid as in
+Program 16.
+:::
+
+## Output 17
+
+::: {.fig-fill style="width: 80%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p17_np.py >}}
+```
+:::
+
+The forcing is concentrated near $(\tfrac12, 1)$, yet the response fills the square:
+$k^2 = 81$ is close to the eigenvalues $78.96$ and $83.89$ of $-\Delta$.
+
+::: {.notes}
+The eigenvalues of -Laplacian on the square are (pi^2/4)(m^2 + n^2); those
+nearest to k^2 = 81 are 78.957 (m = n = 4) and 83.892 ((m, n) = (3, 5), (5, 3)),
+and the discrete operator -L_N (N = 24) reproduces them. u(0,0) = 0.01172257000.
+Dashed contours: negative values.
+:::
+
+## Exercises
+
+::: {.sidebox}
+[Exercise 1]{.boxtitle}
+Solve the boundary value problem
+$$
+u_{xx} + 4u_x + e^{x}u = \sin(8x), \quad -1 < x < 1, \qquad u(\pm1) = 0
+$$
+numerically. To ten digits of accuracy, what is $u(0)$?
+:::
+
+::: {.sidebox}
+[Exercise 2]{.boxtitle}
+Devise an alternative to Program 14 that solves the nonlinear problem
+$$
+u_{xx} = \exp(u), \quad -1 < x < 1, \qquad u(\pm1) = 0
+$$
+by [Newton iteration]{.red} rather than fixed-point iteration, and make it
+work. Do you observe quadratic convergence?
+:::
+
+::: {.notes}
+Source: p. 14. Corrected: Exercise 1 is one-dimensional; the notes write
+-1 < x, y < 1. Hints: (1) strip D_N like D_N^2, so the matrix is
+D2 + 4 D(1:N-1,1:N-1) + diag(exp(x_j)); answer u(0) = 0.00959785723 (stable for
+N = 32, ..., 80). (2) Jacobian J = D2 - diag(exp(v)), step v <- v - J \ (D2 v -
+exp(v)); from v = 0 the corrections are 0.35, 0.016, 2.5e-5, 5.8e-11, 1e-15.
+:::
+
+## Summary
+
+::: {.keybox}
+- [Dirichlet conditions:]{.red} fix $v_0 = v_N = 0$ and ignore $w_0, w_N$, i.e.
+  strip $D_N^2$ of its first and last rows and columns, and solve
+  $\widetilde D_N^2 v = f$.
+- [Nonlinear problems:]{.red} iterate, e.g. $\widetilde D_N^2 v_{\text{new}} = \exp(v_{\text{old}})$
+  (linear convergence). [Eigenvalue problems:]{.red} the eigenvalues of
+  $\widetilde D_N^2$, accurate with about $\pi$ points per wavelength.
+- [2-D problems:]{.red} on a tensor product grid,
+  $L_N = I\otimes\widetilde D_N^2 + \widetilde D_N^2\otimes I$; Helmholtz:
+  $L_N + k^2 I$.
+- The numerical solution is a polynomial interpolant, accurate between the grid
+  points too.
+:::
+
+**Next (Chapter 8):** Chebyshev series and the FFT. Chebyshev differentiation
+can be carried out with the FFT, in $O(N\log N)$ operations instead of the
+$O(N^2)$ of a matrix-vector product.
+
+::: {.notes}
+Added for the slides.
+:::

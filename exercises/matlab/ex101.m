@@ -1,4 +1,4 @@
-%EX101 -- Exercise 10.4
+%EX101 -- Exercise 10.1
 % The largest eigenvalues of the discretization of u_t + c(x)u_x = 0 would
 % be 6/5 times that of u_t + u_x = 0. This exercise investigate how true
 % this statement is. The differentiation matrix is used so that the

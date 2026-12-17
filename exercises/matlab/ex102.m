@@ -1,6 +1,8 @@
-%EX103  -- Exercise 10.3: Solve the first-oder wave equation using the
+%EX102 -- Exercise 10.2: Solve the first-oder wave equation using the
 % third-order Adam-Bashforth method.
 
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 close all;
 scrsz = get(groot, 'ScreenSize');
 figure('position', [100  100  4/5*scrsz(3)  4/5*scrsz(4)]);

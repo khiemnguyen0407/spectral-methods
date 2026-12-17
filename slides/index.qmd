@@ -1,0 +1,59 @@
+---
+title: "Spectral Methods for Differential Equations and Applications in Mechanics"
+subtitle: "Lecture slides"
+author: "Lu Trong Khiem Nguyen"
+format:
+  html:
+    embed-resources: true
+    theme: cosmo
+    toc: false
+---
+
+Lecture slides following L. N. Trefethen, *Spectral Methods in MATLAB* (SIAM, 2000),
+converted from the handwritten notes of the 2017 course. Each chapter is available as
+an HTML slide deck (press <kbd>F</kbd> for full screen, <kbd>S</kbd> for speaker notes,
+<kbd>Esc</kbd> for an overview) and as a PDF.
+
+| Chapter | Topic | Slides | Programs |
+|:-:|:--|:-:|:--|
+| 1 | Differentiation matrices | [HTML](chap_01.html) · [PDF](chap_01.pdf) | p01, p02 |
+| 2 | Unbounded grids: the semidiscrete Fourier transform | [HTML](chap_02.html) · [PDF](chap_02.pdf) | p03 |
+| 3 | Periodic grids: the DFT and FFT | [HTML](chap_03.html) · [PDF](chap_03.pdf) | p04, p05, p06 |
+| 5 | Polynomial interpolation and clustered grids | [HTML](chap_05.html) · [PDF](chap_05.pdf) | p09 |
+| 6 | Chebyshev differentiation matrices | [HTML](chap_06.html) · [PDF](chap_06.pdf) | p10, p11, p12 |
+| 7 | Boundary value problems | [HTML](chap_07.html) · [PDF](chap_07.pdf) | p13–p17, p16B |
+| 8 | Chebyshev series and the FFT | [HTML](chap_08.html) · [PDF](chap_08.pdf) | p18, p19, p20 |
+
+Every program exists in three versions in the repository: the original MATLAB `pNN.m` in
+`code/matlab/`, and a NumPy translation `pNN_np.py` and a PyTorch translation `pNN_torch.py`
+in `code/python/`. The shared functions (`cheb`, `chebfft`, `lgwt`) live in the same folders,
+e.g. `cheb.m`, `cheb_np.py` and `cheb_torch.py`.
+
+The programs of the later chapters, for which there are no handwritten notes, are translated
+in the same way:
+
+| Chapter | Topic (Trefethen) | Programs |
+|:-:|:--|:--|
+| 9 | Eigenvalues and pseudospectra | p21 |
+| 10 | Time-stepping and stability regions | p27, kdvRungeKutta |
+| 13 | More about boundary conditions | p32–p37 |
+
+The solutions to the exercises are translated in the same way, in `exercises/matlab/`
+(`exNN.m`) and `exercises/python/` (`exNN_np.py`, `exNN_torch.py`):
+
+| Chapter | Program | Problem |
+|:-:|:----|:----------------|
+| 1 | ex1 | Finite-difference differentiation matrices of orders 2 and 4: convergence |
+| 3 | ex9 | Eigenvalues of $D_N$ and of $\operatorname{diag}(c)\,D_N$ (the operator of Program 6) |
+| 3 | ex37 | Variable-coefficient wave equation with the matrix $D_N$ |
+| 3 | dnlsRungeKutta | Defocusing nonlinear Schrödinger equation (Fourier + RK4) |
+| 7 | chebDirectDiagonal | `cheb` with the diagonal entries from the explicit formulas |
+| 7 | ex72 | Linear BVP $u_{xx} + 4u_x + e^x u = \sin 8x$, $u(\pm 1) = 0$ |
+| 7 | ex74 | Nonlinear BVP $u_{xx} = e^u$, $u(\pm 1) = 0$, by Newton's method |
+| 8 | ex82 | Timing: `cheb` (matrix–vector product) versus `chebfft` |
+| 10 | ex101 | Eigenvalues of $\operatorname{diag}(c)\,D$ versus those of $D$ (Fourier) |
+| 10 | ex102 | $u_t = u_x$: Chebyshev collocation and Adams–Bashforth 3 |
+| 10 | ex103 | Blow-up of $u_t = u_{xx} + e^u$: Chebyshev in $x$, RK4 in $t$ |
+| 10 | ex104 | Burgers equation $u_t + (u^2)_x = \varepsilon u_{xx}$ |
+| 10 | ex105 | Kuramoto–Sivashinsky equation (FFT + RK4) |
+| 13 | ex133 | Wave equation $u_{tt} = u_{xx}$ with Dirichlet and Neumann conditions |

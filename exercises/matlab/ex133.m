@@ -2,6 +2,8 @@
 % boundary condition
 
 %%
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 figure;
 scrsz = get(groot,'ScreenSize');
 figure('position', [100   100   4/5*scrsz(3:4)]); 

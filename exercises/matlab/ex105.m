@@ -1,4 +1,4 @@
-%EX108 -- Exercise 10.7
+%EX105 -- Exercise 10.5
 % Solve the Kuramoto-Sivashinsky equation 
 %   u_t + (u^2)_x - u_xx - u_xxxx = 0
 % with the periodic boundary condition.

@@ -1,0 +1,65 @@
+# spectral-methods/slides/_quarto.yml
+# Shared settings for every lecture deck (chap_01.qmd, chap_02.qmd, ...).
+# A chapter file only needs its own title/subtitle; everything below is inherited.
+#
+# Every chapter is rendered twice:
+#   revealjs -> TO-READ/chap_XX.html   (self-contained: embed-resources: true)
+#   beamer   -> TO-READ/chap_XX.pdf    (LaTeX; spectral.lua translates the boxes)
+#
+# Render from this folder:   ./render.sh                (all decks + contents page)
+#                            ./render.sh chap_03.qmd    (one deck, both formats)
+#                            quarto preview chap_03.qmd (live HTML preview)
+# The Python programs are included from ../chap-XX-lecture/pNN_np.py etc.
+
+project:
+  type: default
+  output-dir: TO-READ
+  render:
+    - index.qmd
+    - "chap_*.qmd"
+
+author: "Lu Trong Khiem Nguyen"
+
+filters:
+  - at: pre-ast
+    path: spectral.lua
+
+format:
+  revealjs:
+    embed-resources: true    # one .html per chapter, no chap_XX_files/ folder
+    theme: default
+    css: spectral.css
+    width: 1280              # 16:9 canvas; content is scaled to the screen
+    height: 720
+    footer: "Spectral Methods for Differential Equations and Applications in Mechanics"
+    slide-number: c/t
+    transition: none
+    center: false
+    hash-type: number
+    preview-links: auto
+    code-line-numbers: false
+    highlight-style: github
+    html-math-method: mathjax
+    fig-width: 9             # default matplotlib figure size (inches)
+    fig-height: 5
+    fig-align: center
+    fig-dpi: 110
+  beamer:
+    aspectratio: 169
+    fontsize: 10pt
+    pdf-engine: lualatex
+    classoption: [handout, t]  # handout: pauses (. . .) flattened; t: top-aligned like the HTML
+    include-in-header: beamer-header.tex
+    highlight-style: github
+    fig-width: 9
+    fig-height: 5
+    fig-format: pdf
+    fig-align: center
+    keep-tex: false
+
+execute:
+  echo: false
+  warning: false
+  freeze: auto               # re-run code only when a chapter changes
+
+jupyter: python3

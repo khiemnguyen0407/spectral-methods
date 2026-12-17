@@ -1,0 +1,115 @@
+/* spectral-methods/slides/spectral.css
+   Look of the HTML (reveal.js) decks. Colours follow the ink of the
+   handwritten notes: blue for headings, red for emphasis and key statements.
+   spectral.lua and beamer-header.tex give the PDF (Beamer) version the same look.
+
+   Classes for use in the .qmd files
+   ---------------------------------
+   ::: {.keybox} ... :::             red-framed key statement, question, theorem or principle
+   ::: {.sidebox} ... :::            blue side calculation, remark or worked example
+   [Examples]{.boxtitle}             caption line inside a box
+   [text]{.red}  [text]{.blue}       ink colours (in maths: {\color{#c62a3d} ...})
+   ::: {.keybox .small} / {.large}   smaller / larger box text
+   ## Title {.dense}                 slightly smaller text for a long derivation
+   ## Title {.code-full}             whole program on one slide (scrolls if long)
+   ### MATLAB {.html-only}           tab shown in the HTML deck only
+   ::: {.fig-fill style="width: 72%"} ... :::
+                                     scale a code-cell figure to the given width
+*/
+
+:root {
+  --sm-blue: #3a32a6;
+  --sm-red: #c62a3d;
+  --sm-ink: #222222;
+  --sm-blue-bg: #f3f2fc;
+  --sm-red-bg: #fdf4f5;
+  --r-main-font-size: 32px;   /* revealjs default is 40px: too large for math-heavy slides */
+}
+
+.reveal { color: var(--sm-ink); }
+
+/* ---- headings ---------------------------------------------------------- */
+.reveal h1, .reveal h2, .reveal h3 { color: var(--sm-blue); }
+.reveal .slides section h2 {
+  font-size: 1.35em;
+  border-bottom: 2px solid var(--sm-blue);
+  padding-bottom: 0.15em;
+  margin-bottom: 0.6em;
+}
+
+/* keep heading size unchanged on {.smaller} slides */
+.reveal .slides section.smaller h2 { font-size: calc(1.35em / 0.7); }
+
+/* slightly denser slide for long derivations: ## Title {.dense} */
+.reveal .slides section.dense { font-size: 0.88em; }
+.reveal .slides section.dense h2 { font-size: calc(1.35em / 0.88); }
+
+/* ---- title slide ------------------------------------------------------- */
+.reveal .slides section.quarto-title-block h1.title {
+  color: var(--sm-red);
+  font-variant: small-caps;
+  letter-spacing: 0.02em;
+}
+.reveal .slides section.quarto-title-block .subtitle { color: var(--sm-blue); }
+
+/* ---- inline colours: [text]{.red}, [text]{.blue} ----------------------- */
+.reveal .red  { color: var(--sm-red); }
+.reveal .blue { color: var(--sm-blue); }
+
+/* ---- boxes ------------------------------------------------------------- */
+/* key statement / question / principle (red frame in the notes) */
+.reveal .keybox {
+  border: 2px solid var(--sm-red);
+  border-left-width: 6px;
+  background: var(--sm-red-bg);
+  border-radius: 4px;
+  padding: 0.45em 0.8em;
+  margin: 0.5em 0;
+}
+/* side calculation or worked example (blue margin box in the notes) */
+.reveal .sidebox {
+  border-left: 4px solid var(--sm-blue);
+  background: var(--sm-blue-bg);
+  border-radius: 0 4px 4px 0;
+  padding: 0.35em 0.8em;
+  margin: 0.5em 0;
+  font-size: 0.85em;
+}
+.reveal .keybox > :first-child, .reveal .sidebox > :first-child { margin-top: 0.2em; }
+.reveal .keybox > :last-child,  .reveal .sidebox > :last-child  { margin-bottom: 0.2em; }
+
+/* size modifiers for a box or block: ::: {.keybox .small} */
+.reveal .small { font-size: 0.75em; }
+.reveal .large { font-size: 1.2em; }
+
+/* box caption, e.g. ::: {.sidebox} [Examples]{.boxtitle} */
+.reveal .boxtitle {
+  display: block;
+  font-weight: 600;
+  color: var(--sm-blue);
+  margin-bottom: 0.2em;
+}
+.reveal .keybox .boxtitle { color: var(--sm-red); }
+
+/* ---- footer and slide number ------------------------------------------- */
+.reveal .footer { font-size: 0.45em; color: #777; }
+.reveal .slide-number { color: var(--sm-blue); }
+
+/* ---- figures from code cells: centred ---------------------------------- */
+.reveal .cell-output-display { text-align: center; }
+/* scale a figure to its container: ::: {.fig-fill style="width: 85%"} ... ::: */
+.reveal .fig-fill { margin: 0 auto; }
+.reveal .fig-fill .cell-output-display img {
+  width: 100%; height: auto; max-height: 570px; object-fit: contain;
+}
+/* a figure followed by text (pdf-height set for the PDF): leave room below it */
+.reveal .fig-fill[data-pdf-height] .cell-output-display img,
+.reveal .fig-fill[pdf-height] .cell-output-display img { max-height: 455px; }
+
+/* ---- code -------------------------------------------------------------- */
+.reveal div.sourceCode { margin-top: 0.3em; }
+.reveal .panel-tabset .tab-content { padding-top: 0.2em; }
+/* slides showing a whole program: ## Program 1 {.code-full}
+   small font; a long program scrolls inside its tab */
+.reveal .slides section.code-full div.sourceCode pre { font-size: 0.5em; line-height: 1.3; }
+.reveal .slides section.code-full pre.sourceCode code { max-height: 530px; overflow-y: auto; }

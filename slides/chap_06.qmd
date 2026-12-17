@@ -1,0 +1,641 @@
+---
+title: "Chebyshev Differentiation Matrices"
+subtitle: "Chapter 6"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## From Chapter 5 to Chapter 6
+
+:::: {.columns}
+::: {.column width="54%"}
+- [Chapter 5:]{.blue} polynomial interpolation on $[-1, 1]$ works well only on
+  grids that cluster near the endpoints, such as the [Chebyshev points]{.red}
+$$
+x_j = \cos\frac{j\pi}{N}, \qquad j = 0, 1, \dots, N.
+$$
+
+- [This chapter:]{.blue} we differentiate the polynomial interpolant on this grid.
+  The result is the [Chebyshev differentiation matrix]{.red} $D_N$, the
+  non-periodic counterpart of the Fourier differentiation matrices of
+  Chapters 1--3.
+:::
+
+::: {.column width="46%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_06/cheb_points.py >}}
+```
+:::
+
+Note the ordering (right to left):
+$$
+x_0 = 1 > x_1 > \dots > x_N = -1.
+$$
+:::
+::::
+
+::: {.notes}
+Source: added for the slides; the handwritten notes start directly with the
+construction of p. 1. The figure (figures/chap_06/cheb_points.py, N = 8) shows
+the Chebyshev points as projections of equispaced points on the upper unit
+semicircle.
+:::
+
+## Recap: why Chebyshev points?
+
+Consider the monic [node polynomial]{.red} of the grid (called $p$ in Chapter 5 and Program 10)
+$$
+\ell(z) = \prod_{j=0}^{N} (z - x_j), \qquad |\ell(z)| = e^{N\phi_N(z)}, \qquad
+\phi_N(z) = \frac1N \sum_{j=0}^{N} \log|z - x_j|.
+$$
+
+- $\phi_N$ is the potential of charges $1/N$ placed at the grid points, so the
+  level curves of $|\ell|$ are [equipotential curves]{.red}.
+- [Equispaced points:]{.blue} $|\ell(x)|$ is much larger near $\pm 1$ than in the
+  middle of the interval.
+- [Chebyshev points:]{.blue} $[-1, 1]$ is approximately a level curve, and
+  $|\ell(x)|$ oscillates with amplitude of order $2^{-N}$ throughout $[-1, 1]$.
+
+This is why interpolation (and differentiation) in Chebyshev points converges so
+well. Program 10 shows both cases for $N = 16$.
+
+::: {.notes}
+Source: added for the slides as a link to Chapter 5 (pp. 7-9 of the Chapter 5
+notes). Program 10 is in the course folder of Chapter 6 but is not mentioned in
+the handwritten notes; in Trefethen's book it closes Chapter 5. We write l(z)
+for the node polynomial because p denotes the interpolant in this chapter.
+:::
+
+## Program 10: polynomials and equipotential curves {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p10_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p10_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p10.m >}}
+```
+:::
+
+::: {.notes}
+The PyTorch version needs two small helpers, poly (coefficients from the roots,
+as MATLAB's poly) and polyval (Horner's rule); both work for complex z.
+:::
+
+## Output 10
+
+::: {.fig-fill style="width: 54%" pdf-height="0.64"}
+```{python}
+{{< include ../code/python/p10_np.py >}}
+```
+:::
+
+Equispaced roots: $|\ell(x)|$ reaches $9\times10^{-4}$ near $\pm1$ but only $3\times10^{-7}$ near $0$.
+Chebyshev roots: $|\ell(x)| \le 2^{1-N} \approx 3\times10^{-5}$ on all of $[-1, 1]$; the level
+curves are nearly ellipses with foci $\pm1$.
+
+::: {.notes}
+Levels |l(z)| = 1e-4, 1e-3, ..., 1. For the Chebyshev points one has exactly
+l(x) = -2^(1-N) sin(theta) sin(N theta) with x = cos(theta), hence
+|l(x)| <= 2^(1-N) on [-1, 1]. For equispaced points the level curve
+|l| = 1e-4 cuts through [-1, 1] near the ends, where |l| is largest.
+:::
+
+## Chebyshev spectral differentiation
+
+We now use the Chebyshev points to construct [Chebyshev differentiation
+matrices]{.red}. Given a grid function $v$ with values $v_j$ at the Chebyshev
+points $x_j$, we define a discrete derivative $w$ in two steps:
+
+- Let $p$ be the unique polynomial of degree $\le N$ with $p(x_j) = v_j$,
+  $\; 0 \le j \le N$.
+- Set $w_j = p'(x_j)$.
+
+This is the design principle of Chapter 1, with a polynomial interpolant in place
+of a trigonometric one.
+
+. . .
+
+Since $p$ depends linearly on the data, the map $v \mapsto w$ is [linear]{.red}:
+$$
+w = D_N\, v, \qquad D_N \in \mathbb{R}^{(N+1)\times(N+1)},
+$$
+where $N \ge 1$ may be even or odd (on the periodic grids of Chapter 3 we took $N$ even).
+
+::: {.keybox}
+[Task:]{.red} find a closed-form formula for the entries of $D_N$.
+:::
+
+::: {.notes}
+Source: p. 1. The linearity argument and the link to the design principle of
+Chapter 1 are added.
+:::
+
+## Example 1: $N = 1$
+
+:::: {.columns}
+::: {.column width="60%"}
+Two grid points: $x_0 = 1$, $x_1 = -1$.
+
+- Interpolating polynomial (Lagrange form):
+$$
+p(x) = \tfrac12 (1 + x)\, v_0 + \tfrac12 (1 - x)\, v_1
+$$
+- Derivative, a constant: $\;p'(x) = \tfrac12 v_0 - \tfrac12 v_1$.
+- Sample $p'$ at both points: $w_0 = w_1 = \tfrac12 (v_0 - v_1)$, so
+$$
+D_1 = \begin{bmatrix} \tfrac12 & -\tfrac12 \\[2pt] \tfrac12 & -\tfrac12 \end{bmatrix}
+$$
+:::
+
+::: {.column width="40%"}
+<br>
+
+::: {.sidebox}
+[Check]{.boxtitle}
+$p(1) = v_0$ and $p(-1) = v_1$, as required.
+
+$p$ is the straight line through the two data points, and $p'$ is its slope
+$$
+\frac{v_0 - v_1}{x_0 - x_1} = \frac{v_0 - v_1}{2}
+$$
+at both grid points.
+:::
+:::
+::::
+
+::: {.notes}
+Source: pp. 1-2.
+:::
+
+## Example 2: $N = 2$
+
+Three grid points: $x_0 = 1$, $x_1 = 0$, $x_2 = -1$.
+
+- Interpolant, a combination of the three Lagrange polynomials:
+$$
+p(x) = \tfrac12 x(1 + x)\, v_0 + (1 + x)(1 - x)\, v_1 + \tfrac12 x(x - 1)\, v_2
+$$
+- Derivative:
+$$
+p'(x) = \big(x + \tfrac12\big)\, v_0 - 2x\, v_1 + \big(x - \tfrac12\big)\, v_2
+$$
+
+:::: {.columns}
+::: {.column width="55%"}
+- Column $j$ of $D_2$ is the coefficient of $v_j$ in $p'(x)$, sampled at
+  $x = 1, 0, -1$.
+:::
+
+::: {.column width="45%"}
+$$
+D_2 = \begin{bmatrix}
+\tfrac32 & -2 & \tfrac12 \\[2pt]
+\tfrac12 & 0 & -\tfrac12 \\[2pt]
+-\tfrac12 & 2 & -\tfrac32
+\end{bmatrix}
+$$
+:::
+::::
+
+::: {.notes}
+Source: p. 2. For example, the coefficient of v_0, namely x + 1/2, takes the
+values 3/2, 1/2, -1/2 at x = 1, 0, -1: this is the first column.
+:::
+
+## Reading the rows of $D_2$
+
+Each row of $D_2$ is a finite-difference formula on the grid $1, 0, -1$
+(spacing $h = 1$):
+$$
+\begin{aligned}
+w_0 &= \tfrac32 v_0 - 2 v_1 + \tfrac12 v_2 &&\text{one-sided formula at } x_0 = 1,\\
+w_1 &= \tfrac12 v_0 - \tfrac12 v_2 &&\text{centred three-point formula at } x_1 = 0,\\
+w_2 &= -\tfrac12 v_0 + 2 v_1 - \tfrac32 v_2 &&\text{one-sided formula at } x_2 = -1.
+\end{aligned}
+$$
+
+::: {.sidebox}
+With $h = 1$ these are the familiar second-order formulas
+$$
+u'(x_1) \approx \frac{u(x_1 + h) - u(x_1 - h)}{2h}, \qquad
+u'(x_0) \approx \frac{3u(x_0) - 4u(x_0 - h) + u(x_0 - 2h)}{2h}.
+$$
+:::
+
+::: {.keybox}
+For $N \ge 3$ the rows of $D_N$ are again finite-difference formulas, now using
+all $N + 1$ points of a [non-uniform]{.red} grid.
+:::
+
+::: {.notes}
+Source: p. 2 (margin remarks). The explicit finite-difference formulas in the
+blue box are added; the centred one is the formula of Chapter 1.
+:::
+
+## Exercise: the matrix $D_3$
+
+<br>
+
+::: {.sidebox .large}
+[Exercise]{.boxtitle}
+Derive the Chebyshev differentiation matrix $D_3$ by the same procedure:
+
+1. Define the collocation (grid) points $x_0, \dots, x_3$.
+2. Derive the interpolating polynomial $p$.
+3. Differentiate $p$ and construct $D_3$ column by column.
+:::
+
+<br>
+
+Check your answer with the closed-form formulas on the next slide, or with
+`cheb(3)` later in this chapter.
+
+::: {.notes}
+Source: p. 3. Answer (checked with cheb_np.cheb(3)): x = 1, 1/2, -1/2, -1 and
+D_3 = [19/6, -4, 4/3, -1/2; 1, -1/3, -1, 1/3; -1/3, 1, 1/3, -1;
+1/2, -4/3, 4, -19/6].
+:::
+
+## The Chebyshev differentiation matrix {.dense}
+
+::: {.keybox}
+[Theorem]{.boxtitle}
+For $N \ge 1$, index the rows and columns of $D_N$ from $0$ to $N$. Then
+$$
+\begin{aligned}
+(D_N)_{00} &= \frac{2N^2 + 1}{6}, \qquad\qquad (D_N)_{NN} = -\frac{2N^2 + 1}{6},\\
+(D_N)_{jj} &= \frac{-x_j}{2(1 - x_j^2)}, \qquad j = 1, \dots, N - 1,\\
+(D_N)_{ij} &= \frac{c_i}{c_j}\,\frac{(-1)^{i+j}}{x_i - x_j}, \qquad
+i \ne j, \quad i, j = {\color{#c62a3d} 0, \dots, N},
+\end{aligned}
+$$
+where $c_0 = c_N = 2$ and $c_i = 1$ for $1 \le i \le N - 1$.
+:::
+
+::: {.sidebox}
+[Check, $N = 2$]{.boxtitle}
+$(D_2)_{00} = \tfrac96 = \tfrac32$, $\;(D_2)_{01} = \tfrac21\cdot\tfrac{-1}{1 - 0} = -2$,
+$\;(D_2)_{02} = \tfrac22\cdot\tfrac{1}{1 + 1} = \tfrac12$, $\;(D_2)_{11} = 0$, as in Example 2.
+:::
+
+::: {.notes}
+Source: p. 3. Corrected: the notes restrict the off-diagonal formula to
+i, j = 1, ..., N-1. It holds for all i != j in 0, ..., N; this is exactly where
+the weights c_i matter (for 1 <= i, j <= N-1 one has c_i/c_j = 1), and the
+first and last rows and columns would otherwise be undefined. A proof is
+outlined in the exercises at the end of the chapter.
+:::
+
+## Structure of $D_N$
+
+Inserting $c_0 = c_N = 2$, $x_0 = 1$, $x_N = -1$ into the theorem gives $D_N$ block by
+block (block rows $i = 0$, $\;1 \le i \le N-1$, $\;i = N$; block columns likewise):
+$$
+D_N = \left[\begin{array}{c|c|c}
+\rule[-8pt]{0pt}{26pt}\dfrac{2N^2 + 1}{6} & 2\,\dfrac{(-1)^j}{1 - x_j} & \tfrac12 (-1)^N \\
+\hline
+\rule[-28pt]{0pt}{60pt}-\tfrac12\,\dfrac{(-1)^i}{1 - x_i} &
+\begin{array}{c}
+\dfrac{(-1)^{i+j}}{x_i - x_j} \;\; (i \ne j)\\[14pt]
+\dfrac{-x_j}{2(1 - x_j^2)} \;\; (i = j)
+\end{array} &
+\tfrac12\,\dfrac{(-1)^{N+i}}{1 + x_i} \\
+\hline
+\rule[-8pt]{0pt}{28pt}-\tfrac12 (-1)^N & -2\,\dfrac{(-1)^{N+j}}{1 + x_j} & -\dfrac{2N^2 + 1}{6}
+\end{array}\right]
+$$
+
+
+::: {.notes}
+Source: p. 4. Clarified: in the bottom row the sign factor is written
+(-1)^(N+j); the notes write (-1)^(i+j) with i = N, which is the same. Apart
+from the two diagonal corners, every border block follows from the off-diagonal
+formula with c_0 = c_N = 2; all entries were checked against cheb.
+:::
+
+## The columns of $D_N$
+
+::: {.keybox}
+Column $j$ of $D_N$ contains the derivative of the degree-$N$ polynomial
+interpolant $p_j$ of the delta function supported at $x_j$, sampled at the grid
+points: $\;(D_N)_{ij} = p_j'(x_i)$, where $p_j(x_i) = \delta_{ij}$.
+:::
+
+Reason: $p(x) = \sum_j v_j\, p_j(x)$, so
+$w_i = p'(x_i) = \sum_j p_j'(x_i)\, v_j$.
+
+::: {.fig-fill style="width: 80%" pdf-height="0.42"}
+```{python}
+{{< include figures/chap_06/cardinal.py >}}
+```
+:::
+
+::: {.notes}
+Source: p. 4 (bottom). The one-line reason and the figure
+(figures/chap_06/cardinal.py, N = 8, j = 2; the red dots are column j of
+cheb(8)) are added for the slides.
+:::
+
+## Exercise: any set of distinct points {.dense}
+
+Explicit formulas are not special to Chebyshev points: they exist for any distinct points.
+
+::: {.sidebox}
+[Exercise]{.boxtitle}
+Let $x_0, x_1, \dots, x_N \in \mathbb{R}$ be distinct (below, $k$ runs over
+$0, \dots, N$ with the indicated exclusions). The [cardinal function]{.red}
+$$
+p_j(x) = \frac{1}{a_j} \prod_{k \ne j} (x - x_k), \qquad
+a_j = \prod_{k \ne j} (x_j - x_k),
+$$
+is the unique polynomial interpolant of degree $N$ to the values $1$ at $x_j$
+and $0$ at $x_k$, $k \ne j$.
+
+(a) Take the logarithm and differentiate to obtain
+$\; p_j'(x) = p_j(x) \sum_{k \ne j} \frac{1}{x - x_k}$.
+
+(b) From this, derive the entries $D_{ij} = p_j'(x_i)$ of the
+$(N+1)\times(N+1)$ differentiation matrix of the points $\{x_j\}$:
+$$
+D_{ij} = \frac{1}{a_j} \prod_{k \ne i, j} (x_i - x_k)
+= \frac{a_i}{a_j\,(x_i - x_j)} \quad (i \ne j), \qquad
+D_{jj} = \sum_{k \ne j} \frac{1}{x_j - x_k}.
+$$
+:::
+
+Hint ($i \ne j$): the term $k = i$ contains $p_j(x)/(x - x_i)$, which stays finite as $x \to x_i$.
+
+::: {.notes}
+Source: p. 6. Corrected: the notes call this the "N x N" differentiation
+matrix; with the N + 1 points x_0, ..., x_N it is (N+1) x (N+1). The hint is
+added for the slides. The formulas were checked numerically against cheb for
+N = 1, 2, 3, 5, 8.
+:::
+
+## Exercise: proof of the theorem {.dense}
+
+::: {.sidebox}
+[Exercise]{.boxtitle}
+Derive the entries of the Chebyshev differentiation matrix (theorem above)
+from the general formulas
+$$
+D_{ij} = \frac{a_i}{a_j\,(x_i - x_j)} \quad (i \ne j), \qquad
+D_{jj} = \sum_{k \ne j} \frac{1}{x_j - x_k}.
+$$
+:::
+
+[Hints]{.blue}
+
+- With $x = \cos\theta$, the node polynomial of the Chebyshev points is
+$$
+\ell(x) = \prod_{k=0}^{N}(x - x_k) = -2^{1-N} \sin\theta\, \sin N\theta.
+$$
+- Show that $a_j = \ell'(x_j) = 2^{1-N} N\, c_j\, (-1)^j$; then
+  $a_i / a_j = (c_i / c_j)\,(-1)^{i+j}$.
+- Diagonal: differentiating $\ell(x) = a_j\,(x - x_j)\, p_j(x)$ twice gives
+  $D_{jj} = \ell''(x_j) / \big(2\,\ell'(x_j)\big)$.
+
+::: {.notes}
+Source: p. 7. Corrected: in the notes the product in D_ij runs over k != j
+only; it must also exclude k = i (otherwise it contains the factor
+x_i - x_i = 0). We quote the equivalent form a_i/(a_j (x_i - x_j)). The hints
+are added for the slides; the formula for a_j was checked numerically for
+N = 1, ..., 8. Differentiating l = a_j (x - x_j) p_j gives l'(x_j) = a_j and
+l''(x_j) = 2 a_j p_j'(x_j).
+:::
+
+## Computing the diagonal
+
+:::: {.columns}
+::: {.column width="52%"}
+::: {.keybox}
+[Remark]{.boxtitle}
+In the presence of rounding errors, the diagonal entries are better computed
+from the off-diagonal ones:
+$$
+(D_N)_{ii} = -\sum_{j \ne i} (D_N)_{ij}.
+$$
+This version has better stability properties.
+:::
+
+Why is this exact? Constant data have a constant interpolant, whose derivative
+is zero: $D_N \mathbf{1} = \mathbf{0}$, so every row of $D_N$ sums to zero.
+:::
+
+::: {.column width="48%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_06/negsum.py >}}
+```
+:::
+
+With the explicit diagonal formulas, rounding errors grow quickly with $N$.
+:::
+::::
+
+::: {.notes}
+Source: p. 5 (Remark). The reason why the identity holds and the figure
+(figures/chap_06/negsum.py) are added for the slides. For N = 128 the maximum
+error in u' is about 5e-12 with the negative sum and 2e-9 with the explicit
+formulas. See also Baltensperger and Trummer, "Spectral differencing with a
+twist" (SIAM J. Sci. Comput., 2003).
+:::
+
+## The function cheb {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/cheb_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/cheb_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/cheb.m >}}
+```
+:::
+
+::: {.notes}
+Source: p. 5 (Summary: the explicit formulas "can be conveniently collected in
+a short MATLAB function"). Programs import it as from cheb_np import cheb or
+from cheb_torch import cheb.
+:::
+
+## How `cheb` works
+
+The explicit formulas fit in a few lines (NumPy names):
+
+- `x`: the grid $x_j = \cos(j\pi/N)$, from $x_0 = 1$ down to $x_N = -1$.
+- `c`: $\tilde c_i = c_i (-1)^i$, so that
+  $\tilde c_i / \tilde c_j = (c_i / c_j)(-1)^{i+j}$ (because $(-1)^{-j} = (-1)^j$).
+- `dX`: the matrix of differences $x_i - x_j$.
+- `np.outer(c, 1/c)/(dX + I)`: all off-diagonal entries at once. Adding the
+  identity avoids $0/0$; the diagonal is provisionally $1$.
+- `D - np.diag(D.sum(axis=1))`: the negative sum. The provisional $1$ is part
+  of the row sum and cancels, so the new diagonal entry is $-\sum_{j \ne i} D_{ij}$.
+- `N = 0`: a single point $x_0 = 1$; the interpolant is constant, so $D_0 = 0$.
+
+::: {.notes}
+Source: p. 5 (Summary), expanded: a line-by-line reading of cheb against the
+theorem. The diagonal formula of the theorem is never used in the code.
+:::
+
+## Program 11: differentiating a smooth function {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p11_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p11_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p11.m >}}
+```
+:::
+
+::: {.notes}
+Programs 11 and 12 are in the course folder but not mentioned in the
+handwritten notes; as in Trefethen's Chapter 6 they follow the theorem and the
+function cheb.
+:::
+
+## Output 11
+
+::: {.fig-fill style="width: 64%" pdf-height="0.66"}
+```{python}
+{{< include ../code/python/p11_np.py >}}
+```
+:::
+
+Note the vertical scales: the maximum error is about $2\times10^{-2}$ for $N = 10$
+and $7\times10^{-10}$ for $N = 20$. Doubling $N$ gains more than seven digits.
+
+::: {.notes}
+u(x) = exp(x) sin(5x) on [-1, 1]. This is spectral accuracy, as for the
+Fourier methods of Chapter 1, now on a non-periodic interval.
+:::
+
+## Program 12: accuracy of Chebyshev differentiation {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p12_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p12_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p12.m >}}
+```
+:::
+
+::: {.notes}
+Program 7 (Trefethen, Chapter 4) is the periodic analogue. For even N the middle
+grid point is the floating-point value of cos(pi/2), about 6e-17 rather than
+exactly 0, so exp(-x^-2) and 2v/x^3 both evaluate to 0 there (no 0/0; checked
+for N = 1, ..., 50).
+:::
+
+## Output 12
+
+::: {.fig-fill style="width: 64%" pdf-height="0.72"}
+```{python}
+{{< include ../code/python/p12_np.py >}}
+```
+:::
+
+The smoother the function, the faster the convergence.
+
+::: {.notes}
+Maximum error of D_N u at the grid points for N = 1, ..., 50.
+:::
+
+## Reading Output 12
+
+- $|x|^3$: $u'''$ is of bounded variation; the error decreases
+  [algebraically]{.red}, like $N^{-2}$.
+- $e^{-x^{-2}}$: $C^\infty$ but not analytic at $x = 0$; the error decreases faster
+  than any power of $N$, but not geometrically.
+- $1/(1 + x^2)$: analytic in a neighbourhood of $[-1, 1]$; [geometric]{.red}
+  convergence down to rounding level ($\approx 10^{-13}$) at $N \approx 40$.
+- $x^{10}$: for $N \ge 10$ the interpolant is $x^{10}$ itself, so $D_N$ is exact up to
+  rounding errors.
+
+::: {.sidebox}
+[Rate for $1/(1 + x^2)$]{.boxtitle}
+The poles $\pm i$ lie on the ellipse with foci $\pm1$ and semi-axes $\sqrt2$ and $1$.
+By the accuracy theorem of Chapter 5 the error is $O(K^{-N})$ for every
+$K < \sqrt2 + 1 \approx 2.41$; in Output 12 it drops by a factor of about $2.3$
+per unit increase of $N$.
+:::
+
+::: {.notes}
+Added for the slides. The N^-2 rate for |x|^3 is a least-squares fit of the
+data for N >= 10 (slope -2.05); the factor 2.3 is a fit for 10 <= N <= 36.
+:::
+
+## Summary
+
+::: {.keybox}
+- Chebyshev spectral differentiation: interpolate the data at
+  $x_j = \cos(j\pi/N)$ by a polynomial of degree $\le N$ and differentiate it,
+  $w = D_N v$.
+- The entries of $D_N$ are known in [closed form]{.red}; column $j$ holds $p_j'$ at
+  the grid points. Similar formulas hold for any set of distinct points.
+- In practice the diagonal is computed by the [negative sum]{.red}; the function
+  `cheb` builds $D_N$ in a few lines.
+- The accuracy reflects the smoothness of $u$: algebraic, super-algebraic or
+  geometric convergence, and exactness for polynomials of degree $\le N$.
+:::
+
+**Next (Chapter 7):** boundary value problems. With $D_N^2$ and the interior
+Chebyshev points we solve problems such as $u_{xx} = e^{4x}$, $u(\pm1) = 0$.
+
+::: {.notes}
+Source: p. 5 (Summary), extended to cover the whole chapter.
+:::

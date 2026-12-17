@@ -3,6 +3,8 @@
 % time by cheb to form the differentiation matrix D_N, just the time taken
 % by multiply D_N by a vector.
 
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 Nvec = 2.^(8:13);
 tlist = zeros(length(Nvec),2);
 tic

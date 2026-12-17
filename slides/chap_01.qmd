@@ -1,0 +1,421 @@
+---
+title: "Differentiation Matrices"
+subtitle: "Chapter 1"
+---
+
+```{python}
+#| include: false
+# Make the chapter's programs importable and size figure text for slides.
+import sys
+sys.path.insert(0, "../code/python")
+import matplotlib.pyplot as plt
+plt.rcParams.update({"font.size": 12})
+```
+
+## Our starting point: a basic question
+
+<br>
+
+::: {.keybox .large}
+Given a set of grid points $\{x_j\}$ and the corresponding function values
+$\{u(x_j)\}$, how can we use these data to approximate the derivative of $u$?
+:::
+
+<br>
+
+::: {.incremental}
+- **Finite differences:** fit a low-degree polynomial *locally*, around each point.
+- **Spectral methods:** fit *one* global interpolant through all points.
+:::
+
+::: {.notes}
+Source: handwritten notes, Chapter 1, p. 1. The two bullets preview the
+storyline of the chapter.
+:::
+
+## Second-order finite differences
+
+:::: {.columns}
+::: {.column width="48%"}
+Consider a uniform grid $\{x_1, \dots, x_N\}$ with $x_{j+1} - x_j = h$ for
+each $j$, and a set of corresponding data $\{u_1, \dots, u_N\}$.
+
+Let $w_j$ denote the approximation of $u'(x_j)$, the derivative of $u$ at $x_j$.
+
+The standard [second-order finite difference]{.red} approximation is
+$$
+w_j = \frac{u_{j+1} - u_{j-1}}{2h}.
+$$
+:::
+
+::: {.column width="52%"}
+::: {.sidebox}
+[Why second order? Taylor expansion]{.boxtitle}
+$$
+\begin{aligned}
+u(x+h) &= u(x) + u'(x)\,h + \tfrac12 u''(x)\,h^2 + O(h^3)\\
+u(x-h) &= u(x) - u'(x)\,h + \tfrac12 u''(x)\,h^2 + O(h^3)
+\end{aligned}
+$$
+$$
+\Rightarrow\; u(x+h) - u(x-h) = 2u'(x)\,h + O(h^3)
+$$
+$$
+\Rightarrow\; \frac{u(x+h) - u(x-h)}{2h} = u'(x) + O(h^2)
+$$
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 1. The Taylor box carries the remainder terms one order further than
+the handwritten version, so that the O(h^2) accuracy of w_j follows directly.
+:::
+
+## Periodic problems: the differentiation matrix {.dense}
+
+From now on the problem is [periodic]{.red}, so we set
+$\; u_0 = u_N \;$ and $\; u_{N+1} = u_1$.
+
+:::: {.columns}
+::: {.column width="58%"}
+$$
+\begin{bmatrix} w_1 \\ w_2 \\ \vdots \\ w_{N-1} \\ w_N \end{bmatrix}
+= \frac{1}{h}
+\underbrace{\begin{bmatrix}
+0 & \tfrac12 & & & -\tfrac12 \\
+-\tfrac12 & 0 & \ddots & & \\
+ & \ddots & \ddots & \ddots & \\
+ & & \ddots & 0 & \tfrac12 \\
+\tfrac12 & & & -\tfrac12 & 0
+\end{bmatrix}}_{\textstyle\text{Toeplitz \& circulant matrix}}
+\begin{bmatrix} u_1 \\ u_2 \\ \vdots \\ u_{N-1} \\ u_N \end{bmatrix}
+$$
+:::
+
+::: {.column width="42%"}
+::: {.keybox .small}
+[Examples]{.boxtitle}
+$$
+\begin{aligned}
+w_1 &= \tfrac{1}{2h}(u_2 - u_0) = \tfrac{1}{2h}(u_2 - u_N)\\
+w_2 &= \tfrac{1}{2h}(u_3 - u_1)\\
+&\;\;\vdots\\
+w_j &= \tfrac{1}{2h}(u_{j+1} - u_{j-1}), \quad 2 \le j \le N-1\\
+&\;\;\vdots\\
+w_N &= \tfrac{1}{2h}(u_{N+1} - u_{N-1}) = \tfrac{1}{2h}(u_1 - u_{N-1})
+\end{aligned}
+$$
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 2. Periodicity is what puts the entries -1/2 and 1/2 into the
+top-right and bottom-left corners.
+:::
+
+## Toeplitz and circulant matrices
+
+- [Toeplitz:]{.blue} constant entries along each diagonal, i.e. $a_{ij}$ depends only on $i - j$.
+- [Circulant:]{.blue} $a_{ij}$ depends only on $(i - j) \bmod N$.
+
+. . .
+
+A circulant matrix is determined by its first column $(c_0, c_1, \dots, c_{N-1})^T$;
+every other column is a cyclic shift of it:
+$$
+C = \begin{bmatrix}
+c_0 & c_{N-1} & \cdots & c_2 & c_1 \\
+c_1 & c_0 & c_{N-1} & & c_2 \\
+\vdots & c_1 & c_0 & \ddots & \vdots \\
+c_{N-2} & & \ddots & \ddots & c_{N-1} \\
+c_{N-1} & c_{N-2} & \cdots & c_1 & c_0
+\end{bmatrix}
+$$
+
+This is exactly how the programs build the matrices: `circulant(c)`.
+
+::: {.notes}
+Source: p. 2 (definitions). The general circulant form is added for the slides;
+it is the form used by scipy.linalg.circulant and by the circulant() helper in
+the PyTorch programs.
+:::
+
+## Local interpolation and differentiation
+
+The finite-difference formula can be derived in a way that generalises.
+
+:::: {.columns}
+::: {.column width="52%"}
+- Let $p_j$ be the unique polynomial of degree $\le 2$ with
+$$
+\left.
+\begin{aligned}
+p_j(x_{j-1}) &= u_{j-1}\\
+p_j(x_j) &= u_j\\
+p_j(x_{j+1}) &= u_{j+1}
+\end{aligned}
+\;\right\}
+\qquad {\color{#c62a3d}(\star)}
+$$
+- Set
+$$
+w_j = p_j'(x_j).
+$$
+:::
+
+::: {.column width="48%"}
+::: {.fig-fill}
+```{python}
+{{< include figures/chap_01/local_interp.py >}}
+```
+:::
+:::
+::::
+
+::: {.notes}
+Source: p. 3. The figure (figures/chap_01/local_interp.py) is added for the slides.
+:::
+
+## Example: deriving $p_j$ {.dense}
+
+We derive $p_j(x)$ from the data $\{x_{j-1}, x_j, x_{j+1}\}$ and $\{u_{j-1}, u_j, u_{j+1}\}$.
+Because $p_j$ must satisfy [$(\star)$]{.red}, it can be written in terms of the
+[Lagrange polynomials]{.red} associated with these nodes:
+$$
+\begin{aligned}
+p_j(x) &= u_{j-1}\, a_{-1}(x) + u_j\, a_0(x) + u_{j+1}\, a_1(x),\\[2pt]
+a_{-1}(x) &= \frac{(x - x_j)(x - x_{j+1})}{(x_{j-1} - x_j)(x_{j-1} - x_{j+1})}
+= \frac{1}{2h^2}(x - x_j)(x - x_{j+1}),\\
+a_0(x) &= \frac{(x - x_{j-1})(x - x_{j+1})}{(x_j - x_{j-1})(x_j - x_{j+1})}
+= -\frac{1}{h^2}(x - x_{j-1})(x - x_{j+1}),\\
+a_1(x) &= \frac{(x - x_{j-1})(x - x_j)}{(x_{j+1} - x_{j-1})(x_{j+1} - x_j)}
+= \frac{1}{2h^2}(x - x_{j-1})(x - x_j).
+\end{aligned}
+$$
+
+. . .
+
+::: {.sidebox}
+With $a_{-1}'(x_j) = -\tfrac{1}{2h}$, $a_0'(x_j) = 0$, $a_1'(x_j) = \tfrac{1}{2h}$:
+$$
+w_j = p_j'(x_j) = u_{j-1}\, a_{-1}'(x_j) + u_j\, a_0'(x_j) + u_{j+1}\, a_1'(x_j)
+= \frac{1}{2h}\,(u_{j+1} - u_{j-1}),
+$$
+which recovers the second-order formula.
+:::
+
+::: {.notes}
+Source: p. 3. The values of the derivatives a'(x_j) are written out explicitly.
+:::
+
+## Fourth-order analogue
+
+- Let $p_j$ be the unique polynomial of degree $\le 4$ with
+$$
+p_j(x_{j\pm2}) = u_{j\pm2}, \qquad p_j(x_{j\pm1}) = u_{j\pm1}, \qquad p_j(x_j) = u_j.
+$$
+- Set $w_j = p_j'(x_j)$.
+
+. . .
+
+The same Lagrange construction, now with five nodes, gives
+
+::: {.keybox}
+$$
+w_j = \frac{1}{h}\left[\frac{1}{12}\,u_{j-2} - \frac{2}{3}\,u_{j-1}
++ \frac{2}{3}\,u_{j+1} - \frac{1}{12}\,u_{j+2}\right]
+$$
+:::
+
+::: {.notes}
+Source: p. 4. Exercise: verify the weights by differentiating the five Lagrange
+polynomials at x_j, or by Taylor expansion (the error is O(h^4)).
+:::
+
+## Fourth-order differentiation matrix
+
+$$
+\mathbf{w} = \frac{1}{h}
+\begin{bmatrix}
+0 & \tfrac23 & -\tfrac1{12} & & & \tfrac1{12} & -\tfrac23 \\
+-\tfrac23 & 0 & \tfrac23 & -\tfrac1{12} & & & \tfrac1{12} \\
+\tfrac1{12} & -\tfrac23 & 0 & \ddots & \ddots & & \\
+ & \ddots & \ddots & \ddots & \ddots & \ddots & \\
+ & & \ddots & \ddots & 0 & \tfrac23 & -\tfrac1{12} \\
+-\tfrac1{12} & & & \tfrac1{12} & -\tfrac23 & 0 & \tfrac23 \\
+\tfrac23 & -\tfrac1{12} & & & \tfrac1{12} & -\tfrac23 & 0
+\end{bmatrix}
+\mathbf{u}
+$$
+
+Again [Toeplitz and circulant]{.red}, with first column
+$\big(0,\ {-\tfrac23},\ \tfrac1{12},\ 0, \dots, 0,\ {-\tfrac1{12}},\ \tfrac23\big)^T$.
+
+::: {.notes}
+Source: p. 4. The first column is what the programs pass to circulant().
+:::
+
+## Towards spectral methods
+
+Sixth-, eighth- and higher-order schemes lead to circulant matrices of
+[increasing bandwidth]{.red}.
+
+::: {.fig-fill style="width: 75%"}
+```{python}
+{{< include figures/chap_01/sparsity.py >}}
+```
+:::
+
+The idea behind spectral methods is to take this process to the limit, at least
+in principle, and work with a differentiation formula of [infinite order]{.red}
+and [infinite bandwidth]{.red}, i.e. a [dense matrix]{.red}.
+
+::: {.notes}
+Source: p. 5 (first paragraph). The sparsity patterns (N = 16,
+figures/chap_01/sparsity.py) are added for the slides.
+:::
+
+## Design principle for spectral collocation methods
+
+- Let $p$ be a [single function]{.red} (independent of $j$) such that
+$$
+p(x_j) = u_j \quad \text{for all } j.
+$$
+- Set $w_j = p'(x_j)$.
+
+. . .
+
+::: {.keybox}
+We are free to choose $p$ to fit the problem at hand.
+[For a periodic domain, the natural choice is a trigonometric polynomial on an
+equispaced grid, and the resulting Fourier methods will be our concern.]{.red}
+:::
+
+::: {.notes}
+Source: p. 5. Compare with the local construction: there p_j changes with j,
+here one interpolant serves all grid points.
+:::
+
+## Program 1: finite differences {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p01_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p01_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p01.m >}}
+```
+:::
+
+::: {.notes}
+Source: p. 6 ("Show output 1 for program 1"). The Python versions also plot the
+second-order scheme, so both formulas of the lecture can be compared.
+:::
+
+## Output 1
+
+::: {.fig-fill style="width: 68%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p01_np.py >}}
+```
+:::
+
+The errors follow $N^{-2}$ and $N^{-4}$, as the Taylor analysis predicts, until
+[rounding errors]{.red} take over for the fourth-order scheme at large $N$.
+
+::: {.notes}
+Program 1 with u(x) = exp(sin(x)) on [-pi, pi].
+:::
+
+## Program 2: spectral differentiation {.code-full}
+
+::: {.panel-tabset}
+### NumPy
+
+```{.python}
+{{< include ../code/python/p02_np.py >}}
+```
+
+### PyTorch
+
+```{.python}
+{{< include ../code/python/p02_torch.py >}}
+```
+
+### MATLAB {.html-only}
+
+```{.matlab}
+{{< include ../code/matlab/p02.m >}}
+```
+:::
+
+::: {.notes}
+Source: p. 6 ("output 2 for program 2"). The entries of the spectral matrix,
+c_k = (1/2)(-1)^k cot(kh/2), are derived in Chapter 3.
+:::
+
+## Output 2
+
+::: {.fig-fill style="width: 92%" pdf-height="0.6"}
+```{python}
+{{< include ../code/python/p02_np.py >}}
+```
+:::
+
+With only $N \approx 20$ points the spectral method reaches machine precision;
+fourth-order finite differences need $N \approx 1000$ for an error of about
+$10^{-10}$.
+
+::: {.notes}
+The formula for the spectral matrix is derived in Chapter 3.
+:::
+
+## Spectral accuracy
+
+- The errors in Output 2 decrease very rapidly until such high precision is
+  reached that [rounding errors]{.red} prevent any further improvement.
+
+. . .
+
+- As $N$ increases, the error of a finite difference or finite element scheme
+  typically decreases like $O(N^{-m})$, where the constant $m$ depends on the
+  order of the approximation and on the smoothness of the solution.
+
+. . .
+
+- For a spectral method, convergence at the rate $O(N^{-m})$ [for every $m$]{.red}
+  is achieved, provided the solution is infinitely differentiable. Even faster
+  convergence, at a rate $O(c^N)$ with $0 < c < 1$, is achieved if the solution is
+  suitably [analytic]{.red}.
+
+::: {.notes}
+Source: p. 6.
+:::
+
+## Summary
+
+::: {.keybox}
+- A finite-difference formula is the derivative of a [local]{.red} polynomial
+  interpolant; on a periodic grid it gives a sparse [circulant]{.red} matrix.
+- Increasing the order widens the band. In the limit we obtain a dense matrix:
+  the derivative of a [global]{.red} interpolant, i.e. a spectral method.
+- For smooth periodic functions, spectral differentiation converges faster than
+  any power of $N^{-1}$ (geometrically if $u$ is analytic).
+:::
+
+**Next (Chapter 2):** unbounded grids. The semidiscrete Fourier transform and
+band-limited interpolation give us the global interpolant $p$, and with it the
+spectral derivative.

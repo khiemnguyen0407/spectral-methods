@@ -1,6 +1,8 @@
-%EX104 -- Exercise 10.4: Solve the wave equation using the Runge-Kutta
+%EX103 -- Exercise 10.3: Solve the wave equation using the Runge-Kutta
 % method
 
+% The shared helpers (cheb.m, chebfft.m) live in code/matlab:
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', 'code', 'matlab'));
 close all;
 
 

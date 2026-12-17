@@ -1,0 +1,10 @@
+/.quarto/
+**/*.quarto_ipynb
+_freeze/
+_environment.local
+*_files/
+
+/_*.local
+
+# Rendered slides: build them with ./render.sh (see ../README.md).
+/TO-READ/

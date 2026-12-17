@@ -1,0 +1,5 @@
+# Packages for the Python programs in code/python and exercises/python.
+numpy
+scipy
+matplotlib
+torch          # only for the *_torch.py versions
