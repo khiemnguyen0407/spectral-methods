@@ -1,0 +1,5 @@
+/.luarc.json
+__pycache__/
+
+# Local copy of Trefethen's programs in Python; kept out of the repository.
+/reference/trefethen-python/
